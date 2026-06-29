@@ -25,7 +25,7 @@ interface SearchOverlayProps {
 }
 
 const RECENT_SEARCHES_KEY = "munsel-recent-searches";
-const QUICK_SUGGESTIONS = ["Комбинезон", "Малгай", "Пижама", "Оймс", "0-3M"];
+const QUICK_SUGGESTIONS = ["Бөгж", "Ээмэг", "Зүүлт", "Бугуйвч", "Хүүхдийн гоёл"];
 
 export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   const [query, setQuery] = useState("");

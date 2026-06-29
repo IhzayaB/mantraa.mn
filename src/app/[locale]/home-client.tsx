@@ -56,13 +56,6 @@ export function HomeClient({ products, categories }: HomeClientProps) {
             className="w-full max-w-[280px] sm:max-w-[460px] lg:max-w-[560px] h-auto"
           />
         </div>
-        <div className="flex items-center gap-3 sm:gap-5 justify-center">
-          <div className="h-px flex-1 max-w-20 bg-[var(--sand)]" />
-          <p className="font-brand text-[11px] sm:text-xs text-muted-foreground tracking-[0.16em] sm:tracking-[0.32em] uppercase">
-            Алт · Мөнгө · Үнэт Чулуу
-          </p>
-          <div className="h-px flex-1 max-w-20 bg-[var(--sand)]" />
-        </div>
       </section>
 
       {/* Category tabs */}

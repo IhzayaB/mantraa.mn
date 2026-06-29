@@ -268,7 +268,7 @@ export default function NewProductPage() {
                     slug: generateSlug(e.target.value),
                   });
                 }}
-                placeholder="Зөөлөн хөвөн комбинезон"
+                placeholder="Сувдан зүүлт"
                 required
               />
             </div>
@@ -280,7 +280,7 @@ export default function NewProductPage() {
                 onChange={(e) =>
                   setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "") })
                 }
-                placeholder="soft-cotton-onesie"
+                placeholder="suvdan-zuulet"
                 required
               />
             </div>

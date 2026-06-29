@@ -194,7 +194,7 @@ export default function AdminCategoriesPage() {
               <Input
                 value={form.nameMn}
                 onChange={(e) => setForm({ ...form, nameMn: e.target.value, name: e.target.value, ...(!editingId ? { slug: generateSlug(e.target.value) } : {}) })}
-                placeholder="Комбинезон"
+                placeholder="Бөгж"
                 required
               />
             </div>
