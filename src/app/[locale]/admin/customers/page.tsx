@@ -13,8 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatPrice } from "@/lib/utils";
-import { Search, Users, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, ArrowUpDown, Mail, ShieldCheck, ShieldOff } from "lucide-react";
-import { EmailComposer } from "@/components/admin/email-composer";
+import { Search, Users, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, ArrowUpDown, ShieldCheck, ShieldOff } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
@@ -57,9 +56,6 @@ export default function CustomersPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [customerOrders, setCustomerOrders] = useState<Record<string, CustomerOrder[]>>({});
   const [loadingOrders, setLoadingOrders] = useState<string | null>(null);
-  const [emailComposerOpen, setEmailComposerOpen] = useState(false);
-  const [selectedCustomerEmail, setSelectedCustomerEmail] = useState<string | null>(null);
-  const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set());
   const [roleUpdating, setRoleUpdating] = useState<string | null>(null);
   const { data: sessionData } = useSession();
   const currentUserId = sessionData?.user?.id;
@@ -172,16 +168,6 @@ export default function CustomersPage() {
               <SelectItem value="spent">Зарцуулсанаар</SelectItem>
             </SelectContent>
           </Select>
-          {selectedEmails.size > 0 && (
-            <Button
-              size="sm"
-              onClick={() => setEmailComposerOpen(true)}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              <Mail className="h-4 w-4 mr-2" />
-              Илгээх ({selectedEmails.size})
-            </Button>
-          )}
         </div>
       </div>
 
@@ -197,20 +183,6 @@ export default function CustomersPage() {
             <Card key={c.id}>
               <CardContent className="p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedEmails.has(c.email)}
-                    onChange={(e) => {
-                      const newSet = new Set(selectedEmails);
-                      if (e.target.checked) {
-                        newSet.add(c.email);
-                      } else {
-                        newSet.delete(c.email);
-                      }
-                      setSelectedEmails(newSet);
-                    }}
-                    className="w-4 h-4"
-                  />
                   <div
                     className="flex-1 cursor-pointer"
                     onClick={() => toggleExpand(c.id)}
@@ -235,20 +207,16 @@ export default function CustomersPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        setSelectedCustomerEmail(c.email);
-                        setEmailComposerOpen(true);
-                      }}
+                      onClick={() => toggleExpand(c.id)}
                       className="h-8 w-8 p-0"
-                      title="Имэйл илгээх"
+                      title="Дэлгэрэнгүй"
                     >
-                      <Mail className="h-4 w-4" />
+                      {expandedId === c.id ? (
+                        <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                      )}
                     </Button>
-                    {expandedId === c.id ? (
-                      <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    )}
                   </div>
                 </div>
 
@@ -328,21 +296,6 @@ export default function CustomersPage() {
           </div>
         </div>
       )}
-
-      <EmailComposer
-        isOpen={emailComposerOpen}
-        onClose={() => {
-          setEmailComposerOpen(false);
-          setSelectedCustomerEmail(null);
-          setSelectedEmails(new Set());
-        }}
-        recipients={selectedCustomerEmail ? selectedCustomerEmail : Array.from(selectedEmails)}
-        recipientLabel={
-          selectedCustomerEmail 
-            ? "Хүлээн авагч"
-            : `${selectedEmails.size} хэрэглэгч сонгосон`
-        }
-      />
     </div>
   );
 }

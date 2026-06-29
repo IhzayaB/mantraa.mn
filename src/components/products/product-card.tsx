@@ -88,7 +88,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
 
   return (
     <Link href={`/products/${product.slug}`}>
-      <Card className="group cursor-pointer transition-all duration-300 overflow-hidden h-full border border-[var(--sand)]/55 hover:border-[var(--gold-light)] hover:shadow-[0_10px_30px_rgba(198,151,63,0.10)] active:scale-[0.995] bg-white/92 backdrop-blur-[2px] rounded-md sm:rounded-sm" onMouseEnter={enableHover}>
+      <Card className="group cursor-pointer transition-all duration-500 ease-[var(--ease-luxe)] overflow-hidden h-full border border-[var(--sand)]/55 hover:border-[var(--gold-light)] hover:shadow-[var(--shadow-luxe)] active:scale-[0.995] bg-white/92 backdrop-blur-[2px] rounded-md sm:rounded-sm" onMouseEnter={enableHover}>
         <div className="relative bg-[var(--champagne)] aspect-[3/4] flex items-center justify-center overflow-hidden">
           {product.images && product.images.length > 0 && !imgError ? (
             <>
@@ -98,7 +98,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
                 fill
                 priority={imagePriority}
                 onError={() => setImgError(true)}
-                className={`object-cover transition-all duration-700 ${
+                className={`object-cover transition-all duration-700 ease-[var(--ease-luxe)] ${
                   hoverReady && product.images.length > 1
                     ? "group-hover:opacity-0 group-hover:scale-[1.04]"
                     : "group-hover:scale-[1.04]"
@@ -145,7 +145,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
               </Badge>
             )}
             {hasDiscount && (
-              <Badge variant="destructive" className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-sm font-bold shadow-sm">
+              <Badge variant="outline" className="border-[var(--charcoal)]/20 text-[var(--charcoal)] bg-white/90 backdrop-blur-sm text-[9px] sm:text-[10px] px-2 py-0.5 rounded-sm font-medium tracking-wider">
                 −{Math.round(
                   ((Number(product.compareAtPrice) - Number(product.price)) /
                     Number(product.compareAtPrice)) *
@@ -159,7 +159,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
           {inStock && (
             <Button
               size="icon"
-              className="absolute bottom-2.5 right-2.5 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-300 h-10 w-10 sm:h-9 sm:w-9 rounded-full shadow-md bg-[var(--charcoal)] hover:bg-black text-white border-0"
+              className="absolute bottom-2.5 right-2.5 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-500 ease-[var(--ease-luxe)] h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-[var(--charcoal)] hover:bg-black text-white border border-[var(--gold)]/40"
               onClick={handleQuickAdd}
               aria-label={tc("addedToCart")}
             >
@@ -175,7 +175,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
               {categoryName}
             </p>
           )}
-          <h3 className="font-heading font-semibold text-foreground mb-2 line-clamp-2 text-[14px] leading-[1.16] sm:text-[1.08rem] uppercase tracking-[0.02em]">
+          <h3 className="font-heading font-medium text-foreground mb-2 line-clamp-2 text-[14px] leading-[1.16] sm:text-[1.08rem] uppercase tracking-[0.02em]">
             {displayName}
           </h3>
           <div className="flex items-baseline gap-2">

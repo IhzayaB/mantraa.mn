@@ -99,6 +99,10 @@
   --sidebar-accent-foreground: #1A1814;
   --sidebar-border: #E5DDD0;
   --sidebar-ring: #C6973F;
+
+  /* High-end motion + elevation */
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-luxe: 0 20px 40px -12px rgba(198, 151, 63, 0.12);
 }
 
 @layer base {
@@ -115,6 +119,11 @@
     @apply font-sans;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+  }
+  /* Refined serif headings — couture density, not bold */
+  h1, h2, h3, h4, .font-heading {
+    letter-spacing: -0.02em;
+    line-height: 1.05;
   }
 }
 
@@ -163,9 +172,9 @@ a, button, [role="button"], input, select, textarea {
 /* Cart badge bounce animation */
 @keyframes cart-bounce {
   0% { transform: scale(1); }
-  30% { transform: scale(1.4); }
-  50% { transform: scale(0.9); }
-  70% { transform: scale(1.15); }
+  30% { transform: scale(1.15); }
+  50% { transform: scale(0.96); }
+  70% { transform: scale(1.05); }
   100% { transform: scale(1); }
 }
 .cart-badge-bounce {

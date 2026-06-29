@@ -131,7 +131,7 @@ export function ProductsClient({ products, categories }: ProductsClientProps) {
           <p className="text-sm text-muted-foreground">Өөр ангилал эсвэл хайлтын үг оруулж үзнэ үү</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 lg:gap-6 animate-fade-in-up">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-10 animate-fade-in-up">
           {filteredProducts.map((product, index) => (
             <ProductCard key={product.id} product={product} imagePriority={index < 4} />
           ))}

@@ -11,7 +11,6 @@ import {
   Warehouse,
   Users,
   Settings,
-  Mail,
   Activity,
 } from "lucide-react";
 
@@ -24,7 +23,6 @@ const iconMap = {
   Warehouse,
   Users,
   Settings,
-  Mail,
   Activity,
 } as const;
 

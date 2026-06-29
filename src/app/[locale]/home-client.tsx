@@ -96,7 +96,7 @@ export function HomeClient({ products, categories }: HomeClientProps) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-5 md:gap-7 pb-14 animate-fade-in-up">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3 sm:gap-7 md:gap-10 pb-14 animate-fade-in-up">
           {filteredProducts.map((product, i) => (
             <ProductCard key={product.id} product={product} imagePriority={i < 4} />
           ))}
