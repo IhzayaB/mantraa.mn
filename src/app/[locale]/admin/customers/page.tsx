@@ -13,8 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatPrice } from "@/lib/utils";
-import { Search, Users, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, ArrowUpDown, Mail } from "lucide-react";
+import { Search, Users, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, ArrowUpDown, Mail, ShieldCheck, ShieldOff } from "lucide-react";
 import { EmailComposer } from "@/components/admin/email-composer";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
 interface CustomerOrder {
@@ -59,6 +60,9 @@ export default function CustomersPage() {
   const [emailComposerOpen, setEmailComposerOpen] = useState(false);
   const [selectedCustomerEmail, setSelectedCustomerEmail] = useState<string | null>(null);
   const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set());
+  const [roleUpdating, setRoleUpdating] = useState<string | null>(null);
+  const { data: sessionData } = useSession();
+  const currentUserId = sessionData?.user?.id;
 
   useEffect(() => {
     fetch("/api/admin/customers")
@@ -112,6 +116,29 @@ export default function CustomersPage() {
       } catch { /* silent */ }
       setLoadingOrders(null);
     }
+  };
+
+  const changeRole = async (customerId: string, nextRole: "admin" | "customer") => {
+    setRoleUpdating(customerId);
+    try {
+      const res = await fetch("/api/admin/customers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: customerId, role: nextRole }),
+      });
+      if (res.ok) {
+        setCustomers((prev) =>
+          prev.map((c) => (c.id === customerId ? { ...c, role: nextRole } : c))
+        );
+        toast.success(nextRole === "admin" ? "Админ болголоо" : "Хэрэглэгч болголоо");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "Алдаа гарлаа");
+      }
+    } catch {
+      toast.error("Алдаа гарлаа");
+    }
+    setRoleUpdating(null);
   };
 
   if (loading) {
@@ -232,6 +259,25 @@ export default function CustomersPage() {
                       <span>Захиалга: {c.orderCount}</span>
                       {c.phone && <span>Утас: {c.phone}</span>}
                     </div>
+                    {c.id !== currentUserId && (
+                      <div className="mb-3">
+                        <Button
+                          size="sm"
+                          variant={c.role === "admin" ? "outline" : "default"}
+                          disabled={roleUpdating === c.id}
+                          onClick={() => changeRole(c.id, c.role === "admin" ? "customer" : "admin")}
+                        >
+                          {roleUpdating === c.id ? (
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          ) : c.role === "admin" ? (
+                            <ShieldOff className="h-4 w-4 mr-2" />
+                          ) : (
+                            <ShieldCheck className="h-4 w-4 mr-2" />
+                          )}
+                          {c.role === "admin" ? "Админ эрх хуулах" : "Админ болгох"}
+                        </Button>
+                      </div>
+                    )}
                     {loadingOrders === c.id ? (
                       <div className="flex items-center justify-center py-4">
                         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />

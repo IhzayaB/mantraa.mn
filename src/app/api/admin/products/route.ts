@@ -4,6 +4,7 @@ import { products, productVariants } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -121,6 +122,14 @@ export async function POST(req: NextRequest) {
         )
       );
     }
+
+    await logAudit({
+      session,
+      action: "create",
+      entity: "product",
+      entityId: product.id,
+      summary: `Бүтээгдэхүүн үүсгэв: ${product.nameMn}`,
+    });
 
     return NextResponse.json({ id: product.id, slug: product.slug });
   } catch (error) {

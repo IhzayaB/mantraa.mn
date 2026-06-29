@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { users, orders } from "@/lib/db/schema";
 import { sql, desc, eq, and, isNull, count as countFn } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -53,5 +54,56 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error("Fetch customers error:", error);
     return NextResponse.json({ error: "Failed to fetch customers" }, { status: 500 });
+  }
+}
+
+// Promote/demote a customer between admin and customer roles
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session || session.user?.role !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { userId, role } = await req.json();
+    if (!userId || (role !== "admin" && role !== "customer")) {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
+    // Prevent admins from changing their own role
+    if (userId === session.user?.id) {
+      return NextResponse.json(
+        { error: "Өөрийн эрхээ өөрчлөх боломжгүй" },
+        { status: 400 }
+      );
+    }
+
+    const target = await db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: { id: true, name: true, email: true, role: true },
+    });
+    if (!target) {
+      return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
+    }
+
+    if (target.role === role) {
+      return NextResponse.json({ success: true });
+    }
+
+    await db.update(users).set({ role }).where(eq(users.id, userId));
+
+    await logAudit({
+      session,
+      action: "update",
+      entity: "user",
+      entityId: userId,
+      summary: `${target.name || target.email}: ${role === "admin" ? "админ болгов" : "хэрэглэгч болгов"}`,
+      details: { from: target.role, to: role },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Update customer role error:", error);
+    return NextResponse.json({ error: "Failed to update role" }, { status: 500 });
   }
 }

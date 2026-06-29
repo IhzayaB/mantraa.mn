@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { storeSettings } from "@/lib/db/schema";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 // Sensitive keys that should be masked in responses
 const SENSITIVE_KEYS = ["QPAY_PASSWORD", "QPAY_SECRET"];
@@ -71,6 +72,14 @@ export async function PUT(req: NextRequest) {
           set: { value: value.trim(), updatedAt: new Date() },
         });
     }
+
+    await logAudit({
+      session,
+      action: "update",
+      entity: "settings",
+      summary: `Тохиргоо шинэчлэв: ${validEntries.map(([k]) => k).join(", ")}`,
+      details: { keys: validEntries.map(([k]) => k) },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

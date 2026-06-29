@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { productVariants } from "@/lib/db/schema";
 import { eq, sql, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -40,6 +41,13 @@ export async function PATCH(req: NextRequest) {
     await db.execute(
       sql`UPDATE product_variants SET stock = CASE ${sql.join(cases, sql` `)} END WHERE id IN (${sql.join(ids.map((id: string) => sql`${id}`), sql`, `)})`
     );
+
+    await logAudit({
+      session,
+      action: "update",
+      entity: "stock",
+      summary: `${validUpdates.length} хувилбарын үлдэгдэл шинэчлэв`,
+    });
 
     return NextResponse.json({ success: true, count: validUpdates.length });
   } catch (error) {

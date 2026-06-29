@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
 import { eq, inArray, isNull, and } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -35,6 +36,15 @@ export async function PATCH(req: NextRequest) {
       .update(orders)
       .set({ status, updatedAt: new Date() })
       .where(eq(orders.id, orderId));
+
+    await logAudit({
+      session,
+      action: "update",
+      entity: "order",
+      entityId: orderId,
+      summary: `Захиалгын төлөв: ${order.status} → ${status}`,
+      details: { from: order.status, to: status },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -79,6 +89,14 @@ export async function DELETE(req: NextRequest) {
         .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(inArray(orders.id, validIds));
     }
+
+    await logAudit({
+      session,
+      action: "delete",
+      entity: "order",
+      summary: `${validIds.length} захиалга устгав`,
+      details: { orderIds: validIds },
+    });
 
     return NextResponse.json({ success: true, deleted: validIds.length });
   } catch (error) {

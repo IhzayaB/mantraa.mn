@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { coupons } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   const session = await auth();
@@ -50,6 +51,13 @@ export async function POST(req: NextRequest) {
       maxUses: maxUses || null,
       expiresAt: expiresAt ? new Date(expiresAt) : null,
     }).returning();
+    await logAudit({
+      session,
+      action: "create",
+      entity: "coupon",
+      entityId: coupon.id,
+      summary: `Купон үүсгэв: ${coupon.code}`,
+    });
     return NextResponse.json(coupon);
   } catch (error) {
     console.error("Create coupon error:", error);
@@ -72,6 +80,13 @@ export async function PATCH(req: NextRequest) {
     // Simple toggle
     if (typeof active === "boolean" && !code) {
       await db.update(coupons).set({ active }).where(eq(coupons.id, id));
+      await logAudit({
+        session,
+        action: "update",
+        entity: "coupon",
+        entityId: id,
+        summary: `Купон ${active ? "идэвхжүүлэв" : "идэвхгүй болгов"}`,
+      });
       return NextResponse.json({ success: true });
     }
 
@@ -107,6 +122,14 @@ export async function PATCH(req: NextRequest) {
 
       await db.update(coupons).set(couponUpdate).where(eq(coupons.id, id));
 
+      await logAudit({
+        session,
+        action: "update",
+        entity: "coupon",
+        entityId: id,
+        summary: `Купон засварлав: ${code.toUpperCase()}`,
+      });
+
       return NextResponse.json({ success: true });
     }
 
@@ -126,6 +149,13 @@ export async function DELETE(req: NextRequest) {
     const { id } = await req.json();
     if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
     await db.delete(coupons).where(eq(coupons.id, id));
+    await logAudit({
+      session,
+      action: "delete",
+      entity: "coupon",
+      entityId: id,
+      summary: `Купон устгав`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete coupon error:", error);

@@ -12,6 +12,7 @@ import {
   Users,
   Settings,
   Mail,
+  Activity,
 } from "lucide-react";
 
 const iconMap = {
@@ -24,6 +25,7 @@ const iconMap = {
   Users,
   Settings,
   Mail,
+  Activity,
 } as const;
 
 interface NavItem {

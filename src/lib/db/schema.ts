@@ -245,6 +245,25 @@ export const storeSettings = pgTable("store_settings", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// ── Audit Logs (admin activity tracking) ───────────
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  userEmail: varchar("user_email", { length: 255 }),
+  userName: varchar("user_name", { length: 255 }),
+  action: varchar("action", { length: 50 }).notNull(), // create, update, delete
+  entity: varchar("entity", { length: 50 }).notNull(), // product, order, category, ...
+  entityId: varchar("entity_id", { length: 255 }),
+  summary: varchar("summary", { length: 500 }),
+  details: jsonb("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ([
+  index("audit_logs_created_at_idx").on(table.createdAt),
+  index("audit_logs_user_id_idx").on(table.userId),
+  index("audit_logs_entity_idx").on(table.entity),
+]));
+
+
 // ── Relations ──────────────────────────────────────
 export const usersRelations = relations(users, ({ many }) => ({
   orders: many(orders),
@@ -321,3 +340,5 @@ export type NewOrder = typeof orders.$inferInsert;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type Coupon = typeof coupons.$inferSelect;
 export type StoreSetting = typeof storeSettings.$inferSelect;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type NewAuditLog = typeof auditLogs.$inferInsert;

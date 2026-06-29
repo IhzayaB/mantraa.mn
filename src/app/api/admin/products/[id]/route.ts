@@ -4,6 +4,7 @@ import { products, productVariants, orderItems } from "@/lib/db/schema";
 import { eq, and, ne, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
+import { logAudit } from "@/lib/audit";
 
 // GET single product (admin only)
 export async function GET(
@@ -165,6 +166,14 @@ export async function PUT(
       }
     }
 
+    await logAudit({
+      session,
+      action: "update",
+      entity: "product",
+      entityId: id,
+      summary: `Бүтээгдэхүүн засварлав: ${nameMn ?? existing.nameMn}`,
+    });
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Update product error:", error);
@@ -204,6 +213,13 @@ export async function DELETE(
         .update(products)
         .set({ active: false, updatedAt: new Date() })
         .where(eq(products.id, id));
+      await logAudit({
+        session,
+        action: "delete",
+        entity: "product",
+        entityId: id,
+        summary: `Бүтээгдэхүүн идэвхгүй болгов: ${product.nameMn}`,
+      });
       return NextResponse.json({ success: true, softDeleted: true });
     }
 
@@ -216,6 +232,14 @@ export async function DELETE(
     }
     await db.delete(productVariants).where(eq(productVariants.productId, id));
     await db.delete(products).where(eq(products.id, id));
+
+    await logAudit({
+      session,
+      action: "delete",
+      entity: "product",
+      entityId: id,
+      summary: `Бүтээгдэхүүн устгав: ${product.nameMn}`,
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

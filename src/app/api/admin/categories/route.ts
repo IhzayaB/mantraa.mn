@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { categories, products } from "@/lib/db/schema";
 import { eq, and, ne, desc } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   const session = await auth();
@@ -47,6 +48,14 @@ export async function POST(req: NextRequest) {
         priority: typeof priority === "number" ? priority : 0,
       })
       .returning();
+
+    await logAudit({
+      session,
+      action: "create",
+      entity: "category",
+      entityId: category.id,
+      summary: `Ангилал үүсгэв: ${category.nameMn}`,
+    });
 
     return NextResponse.json(category);
   } catch (error) {
@@ -93,6 +102,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Category not found" }, { status: 404 });
     }
 
+    await logAudit({
+      session,
+      action: "update",
+      entity: "category",
+      entityId: id,
+      summary: `Ангилал засварлав: ${updated.nameMn}`,
+    });
+
     return NextResponse.json(updated);
   } catch (error) {
     console.error("Update category error:", error);
@@ -117,6 +134,13 @@ export async function DELETE(req: NextRequest) {
       .where(eq(products.categoryId, id));
 
     await db.delete(categories).where(eq(categories.id, id));
+    await logAudit({
+      session,
+      action: "delete",
+      entity: "category",
+      entityId: id,
+      summary: `Ангилал устгав`,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete category error:", error);
