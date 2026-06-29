@@ -38,6 +38,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
   const toggleWishlist = useWishlistStore((s) => s.toggle);
   const isWished = useWishlistStore((s) => s.has(product.id));
   const [mounted, setMounted] = useState(false);
+  const [imgError, setImgError] = useState(false);
   // Defer hover image loading until actual mouse interaction.
   // Mobile: never loads (no mouseenter) → saves ~50% of product image requests.
   // Desktop: loads on first hover, cached for subsequent hovers.
@@ -82,19 +83,21 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
     e.preventDefault();
     e.stopPropagation();
     toggleWishlist(product.id);
+    toast.success(isWished ? tc("removedFromWishlist") : tc("savedToWishlist"));
   };
 
   return (
     <Link href={`/products/${product.slug}`}>
       <Card className="group cursor-pointer transition-all duration-300 overflow-hidden h-full border border-[var(--sand)]/55 hover:border-[var(--gold-light)] hover:shadow-[0_10px_30px_rgba(198,151,63,0.10)] active:scale-[0.995] bg-white/92 backdrop-blur-[2px] rounded-md sm:rounded-sm" onMouseEnter={enableHover}>
         <div className="relative bg-[var(--champagne)] aspect-[3/4] flex items-center justify-center overflow-hidden">
-          {product.images && product.images.length > 0 ? (
+          {product.images && product.images.length > 0 && !imgError ? (
             <>
               <Image
                 src={product.images[0]}
                 alt={displayName}
                 fill
                 priority={imagePriority}
+                onError={() => setImgError(true)}
                 className={`object-cover transition-all duration-700 ${
                   hoverReady && product.images.length > 1
                     ? "group-hover:opacity-0 group-hover:scale-[1.04]"
@@ -113,7 +116,10 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
               )}
             </>
           ) : (
-            <ShoppingBag className="h-12 w-12 text-muted-foreground/20 group-hover:scale-110 transition-transform" />
+            <div className="flex flex-col items-center gap-2 text-muted-foreground/40">
+              <ShoppingBag className="h-12 w-12 group-hover:scale-110 transition-transform" />
+              <span className="text-[10px] uppercase tracking-[0.2em]">{tc("imageUnavailable")}</span>
+            </div>
           )}
 
           {/* Wishlist heart */}
@@ -139,7 +145,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
               </Badge>
             )}
             {hasDiscount && (
-              <Badge variant="destructive" className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-sm">
+              <Badge variant="destructive" className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-sm font-bold shadow-sm">
                 −{Math.round(
                   ((Number(product.compareAtPrice) - Number(product.price)) /
                     Number(product.compareAtPrice)) *

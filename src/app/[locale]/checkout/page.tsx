@@ -413,10 +413,12 @@ export default function CheckoutPage() {
                       }}
                       placeholder={t("phonePlaceholder")}
                       className={`h-12 text-base ${phoneError ? "border-destructive" : ""}`}
+                      aria-invalid={!!phoneError}
+                      aria-describedby={phoneError ? "phone-error" : undefined}
                       required
                     />
                     {phoneError && (
-                      <p className="text-xs text-destructive mt-1">{phoneError}</p>
+                      <p id="phone-error" role="alert" aria-live="polite" className="text-xs text-destructive mt-1">{phoneError}</p>
                     )}
                     {!phoneError && <p className="text-xs text-muted-foreground mt-1">Жишээ: 88029180 (зайгүй)</p>}
                   </div>

@@ -33,7 +33,7 @@ export default async function LocaleLayout({
         <main id="main-content" className="flex-1">{children}</main>
         <Footer />
         <BackToTop />
-        <Toaster position="top-right" />
+        <Toaster />
       </Providers>
     </NextIntlClientProvider>
   );

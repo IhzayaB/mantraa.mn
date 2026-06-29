@@ -6,6 +6,7 @@ import { useCartStore, CartItem } from "@/store/cart";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { formatPrice } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface CartItemRowProps {
   item: CartItem;
@@ -14,9 +15,20 @@ interface CartItemRowProps {
 
 export function CartItemRow({ item, locale }: CartItemRowProps) {
   const t = useTranslations("cart");
-  const { updateQuantity, removeItem } = useCartStore();
+  const tc = useTranslations("common");
+  const { updateQuantity, removeItem, addItem } = useCartStore();
 
   const displayName = item.nameMn;
+
+  const handleRemove = () => {
+    removeItem(item.productId, item.variantId);
+    toast.success(tc("removedFromCart"), {
+      action: {
+        label: tc("undo"),
+        onClick: () => addItem(item),
+      },
+    });
+  };
 
   return (
     <div className="flex gap-3 p-3 sm:p-3.5 bg-secondary/50 rounded-xl border border-border/50">
@@ -94,7 +106,7 @@ export function CartItemRow({ item, locale }: CartItemRowProps) {
             size="icon"
             className="h-9 w-9 sm:h-8 sm:w-8 ml-auto text-destructive hover:text-destructive rounded-full"
             aria-label="Хасах"
-            onClick={() => removeItem(item.productId, item.variantId)}
+            onClick={handleRemove}
           >
             <Trash2 className="h-3 w-3" />
           </Button>

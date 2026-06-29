@@ -185,8 +185,7 @@ a, button, [role="button"], input, select, textarea {
 @keyframes grid-item-in {
   from { opacity: 0; transform: translateY(12px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.animate-fade-in-up > * {
+}.animate-fade-in-up > * {
   animation: grid-item-in 0.35s ease-out both;
 }
 .animate-fade-in-up > *:nth-child(1) { animation-delay: 0ms; }
@@ -236,4 +235,22 @@ a, button, [role="button"], input, select, textarea {
 
 .snap-x-soft > * {
   scroll-snap-align: start;
+}
+
+/* Premium shimmer skeleton — higher-end than a flat pulse */
+@keyframes skeleton-shimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+.skeleton {
+  background-color: var(--muted);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 180% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }

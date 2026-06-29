@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Search, X, Loader2 } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/utils";
@@ -33,6 +33,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
@@ -80,6 +81,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
       setQuery("");
       setResults([]);
       setSearched(false);
+      setActiveIndex(-1);
     }
   }, [open]);
 
@@ -106,6 +108,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
         const data = await res.json();
         setResults(data);
         setSearched(true);
+        setActiveIndex(-1);
       }
     } catch (e: unknown) {
       if (e instanceof Error && e.name !== "AbortError") {
@@ -153,8 +156,16 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
             className="border-0 focus-visible:ring-0 h-14 text-base pl-3"
             onKeyDown={(e) => {
               if (e.key === "Escape") onOpenChange(false);
+              if (e.key === "ArrowDown" && results.length > 0) {
+                e.preventDefault();
+                setActiveIndex((i) => (i + 1) % results.length);
+              }
+              if (e.key === "ArrowUp" && results.length > 0) {
+                e.preventDefault();
+                setActiveIndex((i) => (i <= 0 ? results.length - 1 : i - 1));
+              }
               if (e.key === "Enter" && results.length > 0) {
-                handleSelect(results[0].slug);
+                handleSelect(results[activeIndex >= 0 ? activeIndex : 0].slug);
               }
             }}
           />
@@ -172,8 +183,17 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
         {/* Results */}
         <div className="max-h-[60vh] overflow-y-auto">
           {loading && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <div className="py-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-3">
+                  <div className="skeleton w-12 h-12 rounded-lg shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="skeleton h-3.5 rounded w-3/5" />
+                    <div className="skeleton h-2.5 rounded w-1/3" />
+                  </div>
+                  <div className="skeleton h-3.5 rounded w-16 shrink-0" />
+                </div>
+              ))}
             </div>
           )}
 
@@ -187,11 +207,14 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
 
           {!loading && results.length > 0 && (
             <div className="py-2">
-              {results.map((item) => (
+              {results.map((item, index) => (
                 <button
                   key={item.id}
                   onClick={() => handleSelect(item.slug)}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/50 transition-colors text-left"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left ${
+                    index === activeIndex ? "bg-muted" : "hover:bg-muted/50"
+                  }`}
                 >
                   {item.image ? (
                     <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-secondary shrink-0">
