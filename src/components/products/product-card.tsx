@@ -127,7 +127,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
             <button
               onClick={handleWishlist}
               className="absolute top-2.5 right-2.5 z-10 h-10 w-10 sm:h-8 sm:w-8 rounded-full bg-white/88 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors shadow-sm"
-              aria-label="Хадгалах"
+              aria-label={isWished ? tc("removedFromWishlist") : tc("savedToWishlist")}
             >
               <Heart
                 className={`h-4 w-4 sm:h-3.5 sm:w-3.5 transition-colors ${
@@ -161,7 +161,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
               size="icon"
               className="absolute bottom-2.5 right-2.5 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-300 h-10 w-10 sm:h-9 sm:w-9 rounded-full shadow-md bg-[var(--charcoal)] hover:bg-black text-white border-0"
               onClick={handleQuickAdd}
-              aria-label="Сагсанд нэмэх"
+              aria-label={tc("addedToCart")}
             >
               <Plus className="h-4 w-4" />
             </Button>
@@ -189,7 +189,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
             )}
           </div>
           {product.materialMn && (
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 mt-2 uppercase tracking-[0.28em]">
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 mt-2 uppercase tracking-[0.1em] sm:tracking-[0.28em]">
               {product.materialMn}
             </p>
           )}

@@ -54,8 +54,8 @@ export async function Footer() {
               {tf("quickLinks")}
             </h3>
             <nav className="flex flex-col items-center sm:items-start gap-2 text-sm">
-              <Link href="/" className="hover:text-white transition-colors duration-200 py-1">{tc("home")}</Link>
-              <Link href="/products" className="hover:text-white transition-colors duration-200 py-1">{tc("products")}</Link>
+              <Link href="/" className="hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{tc("home")}</Link>
+              <Link href="/products" className="hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{tc("products")}</Link>
             </nav>
           </div>
 
@@ -66,13 +66,13 @@ export async function Footer() {
             </h3>
             <ul className="flex flex-col gap-2 text-sm">
               <li>
-                <a href="tel:+97688029180" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1">
+                <a href="tel:+97688029180" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   <Phone className="h-4 w-4 shrink-0" />
                   <span>+976 8802-9180</span>
                 </a>
               </li>
               <li>
-                <a href="mailto:info@munsel.mn" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1">
+                <a href="mailto:info@munsel.mn" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   <Mail className="h-4 w-4 shrink-0" />
                   <span>info@munsel.mn</span>
                 </a>

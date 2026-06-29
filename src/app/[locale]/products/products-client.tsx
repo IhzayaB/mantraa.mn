@@ -86,16 +86,17 @@ export function ProductsClient({ products, categories }: ProductsClientProps) {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Бүтээгдэхүүн хайх..."
+            placeholder={t("searchProducts")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t("searchProducts")}
             className="pl-10 h-12 text-base bg-white/90"
           />
         </div>
 
         <div className="flex gap-2">
           <Select value={categoryFilter} onValueChange={(v) => v && setCategoryFilter(v)}>
-            <SelectTrigger className="flex-1 h-11 sm:h-10 sm:w-48 sm:flex-none bg-white/90">
+            <SelectTrigger className="flex-1 h-11 sm:h-10 sm:w-48 sm:flex-none bg-white/90" aria-label={t("filterByCategory")}>
               <SelectValue placeholder={t("category")} />
             </SelectTrigger>
             <SelectContent>
@@ -109,7 +110,7 @@ export function ProductsClient({ products, categories }: ProductsClientProps) {
           </Select>
 
           <Select value={sortBy} onValueChange={(v) => v && setSortBy(v)}>
-            <SelectTrigger className="flex-1 h-11 sm:h-10 sm:w-48 sm:flex-none bg-white/90">
+            <SelectTrigger className="flex-1 h-11 sm:h-10 sm:w-48 sm:flex-none bg-white/90" aria-label={t("sortBy")}>
               <SelectValue placeholder={t("sort")} />
             </SelectTrigger>
             <SelectContent>
@@ -130,7 +131,7 @@ export function ProductsClient({ products, categories }: ProductsClientProps) {
           <p className="text-sm text-muted-foreground">Өөр ангилал эсвэл хайлтын үг оруулж үзнэ үү</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-6 animate-fade-in-up">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 lg:gap-6 animate-fade-in-up">
           {filteredProducts.map((product, index) => (
             <ProductCard key={product.id} product={product} imagePriority={index < 4} />
           ))}

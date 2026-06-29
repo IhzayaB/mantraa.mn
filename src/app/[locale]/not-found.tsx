@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
+import { Button } from "@/components/ui/button";
 import Image from "next/image";
 
 export default function NotFound() {
@@ -20,12 +21,9 @@ export default function NotFound() {
       <p className="text-muted-foreground mb-6">
         {tc("notFoundDesc")}
       </p>
-      <Link
-        href="/"
-        className="bg-primary text-primary-foreground px-6 py-2.5 rounded-full font-medium hover:opacity-90 transition-opacity"
-      >
+      <Button size="lg" className="rounded-full" render={<Link href="/" />}>
         {tc("goHome")}
-      </Link>
+      </Button>
     </div>
   );
 }

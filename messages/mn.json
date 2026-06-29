@@ -85,6 +85,9 @@
     "selectSize": "Хэмжээ сонгох",
     "description": "Тайлбар",
     "material": "Материал",
+    "searchProducts": "Бүтээгдэхүүн хайх...",
+    "filterByCategory": "Ангиллаар шүүх",
+    "sortBy": "Эрэмбэлэх",
     "relatedProducts": "Төстэй бүтээгдэхүүн"
   },
   "cart": {
@@ -97,6 +100,9 @@
     "total": "Нийт",
     "checkout": "Төлбөр төлөх",
     "remove": "Хасах",
+    "clearCart": "Сагс цэвэрлэх",
+    "clearCartConfirm": "Сагсыг бүхэлд нь цэвэрлэх үү?",
+    "cartCleared": "Сагс цэвэрлэгдлээ",
     "quantity": "Тоо ширхэг",
     "size": "Хэмжээ",
     "orderSummary": "Захиалгын товчхон",

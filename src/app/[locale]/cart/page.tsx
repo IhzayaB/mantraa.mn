@@ -10,11 +10,24 @@ import { ShoppingBag } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import Image from "next/image";
+import { toast } from "sonner";
 
 export default function CartPage() {
   const t = useTranslations("cart");
+  const tc = useTranslations("common");
   const { items, getTotalPrice, getShippingCost, getGrandTotal, clearCart } =
     useCartStore();
+
+  const handleClearCart = () => {
+    const snapshot = items;
+    clearCart();
+    toast.success(t("cartCleared"), {
+      action: {
+        label: tc("undo"),
+        onClick: () => useCartStore.setState({ items: snapshot }),
+      },
+    });
+  };
 
   if (items.length === 0) {
     return (
@@ -46,9 +59,9 @@ export default function CartPage() {
           size="sm"
           variant="ghost"
           className="text-muted-foreground"
-          onClick={() => clearCart()}
+          onClick={handleClearCart}
         >
-          Сагс цэвэрлэх
+          {t("clearCart")}
         </Button>
       </div>
 
