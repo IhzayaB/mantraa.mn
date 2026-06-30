@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { HomeClient } from "./home-client";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
+import { serializeJsonLd } from "@/lib/utils";
 
 export const revalidate = 60;
 
@@ -150,7 +151,7 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <HomeClient
         products={serializedProducts}

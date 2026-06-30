@@ -10,6 +10,33 @@ export function formatPrice(price: string | number): string {
   return new Intl.NumberFormat("mn-MN").format(Number(price)) + "₮";
 }
 
+/**
+ * Escape a string for safe interpolation into HTML markup.
+ * Prevents HTML/content injection when building emails or other HTML by hand.
+ */
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Serialize a value for embedding in a <script type="application/ld+json"> tag.
+ * JSON.stringify alone does not escape characters that can break out of the
+ * script element (`<`, `>`, `&`, U+2028, U+2029).
+ */
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 export function generateOrderNumber(): string {
   const date = new Date();
   const prefix = `PJ${date.getFullYear().toString().slice(-2)}${String(

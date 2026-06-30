@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { ADMIN_RECOVERY_EMAIL } from "@/lib/password-reset";
+import { escapeHtml } from "@/lib/utils";
 
 function getResendClient() {
   if (!process.env.RESEND_API_KEY) return null;
@@ -58,9 +59,9 @@ export async function sendOrderConfirmation(data: OrderEmailData) {
     .map(
       (item) =>
         `<tr>
-          <td style="padding:8px;border-bottom:1px solid #eee">${item.name}${item.size ? ` (${item.size})` : ""}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(item.name)}${item.size ? ` (${escapeHtml(item.size)})` : ""}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${item.quantity}</td>
-          <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${item.price}₮</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${escapeHtml(item.price)}₮</td>
         </tr>`
     )
     .join("");
@@ -79,8 +80,8 @@ export async function sendOrderConfirmation(data: OrderEmailData) {
           
           <div style="background:#ffffff;border-radius:12px;padding:24px;margin:16px 0">
             <h2 style="color:#2c3e3f;margin-top:0;font-size:20px">✅ Захиалга баталгаажлаа!</h2>
-            <p style="color:#666;font-size:15px">Сайн байна уу, ${data.customerName}!</p>
-            <p style="color:#666;font-size:15px">Таны <strong style="color:#2c3e3f">#${data.orderNumber}</strong> захиалга амжилттай төлөгдлөө.</p>
+            <p style="color:#666;font-size:15px">Сайн байна уу, ${escapeHtml(data.customerName)}!</p>
+            <p style="color:#666;font-size:15px">Таны <strong style="color:#2c3e3f">#${escapeHtml(data.orderNumber)}</strong> захиалга амжилттай төлөгдлөө.</p>
             
             <table style="width:100%;border-collapse:collapse;margin:20px 0">
               <thead>
@@ -102,7 +103,7 @@ export async function sendOrderConfirmation(data: OrderEmailData) {
             <div style="background:#e4f1f2;border-radius:8px;padding:14px;margin-top:12px">
               <p style="margin:0;font-size:13px;color:#666">
                 <strong style="color:#2c3e3f">Хүргэлтийн хаяг:</strong><br/>
-                ${data.shippingAddress}${data.city ? `, ${data.city}` : ""}
+                ${escapeHtml(data.shippingAddress)}${data.city ? `, ${escapeHtml(data.city)}` : ""}
               </p>
             </div>
           </div>

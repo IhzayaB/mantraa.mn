@@ -79,9 +79,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ urls });
   } catch (error) {
     console.error("Upload error:", error instanceof Error ? error.message : error);
-    const message = error instanceof Error ? error.message : "Upload failed";
     return NextResponse.json(
-      { error: message },
+      { error: "Upload failed" },
       { status: 500 }
     );
   }

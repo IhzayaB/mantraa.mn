@@ -92,7 +92,11 @@ export async function createQPayInvoice(
   description: string
 ): Promise<QPayInvoiceResponse> {
   const token = await getAccessToken();
-  const callbackUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/api/qpay/callback?order=${orderNumber}`;
+  const callbackUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/api/qpay/callback?order=${orderNumber}${
+    process.env.QPAY_CALLBACK_SECRET
+      ? `&key=${encodeURIComponent(process.env.QPAY_CALLBACK_SECRET)}`
+      : ""
+  }`;
 
   const invoiceData: QPayInvoiceRequest = {
     invoice_code: process.env.QPAY_INVOICE_CODE!,

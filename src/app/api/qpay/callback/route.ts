@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import { orders, productVariants } from "@/lib/db/schema";
 import { checkQPayPayment } from "@/lib/qpay";
@@ -7,6 +8,20 @@ import { sendOrderConfirmation } from "@/lib/email";
 import { sendOrderSms } from "@/lib/sms";
 import { formatPrice } from "@/lib/utils";
 import { rateLimitAsync, getRateLimitKey } from "@/lib/rate-limit";
+
+/**
+ * Constant-time comparison of the callback secret. When QPAY_CALLBACK_SECRET is
+ * configured, only requests carrying the matching `key` query param are accepted.
+ */
+function isValidCallbackSecret(provided: string | null): boolean {
+  const expected = process.env.QPAY_CALLBACK_SECRET;
+  if (!expected) return true; // not configured — fall back to payment re-verification only
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 async function handlePaymentConfirmed(orderNumber: string, paymentId: string) {
   const order = await db.transaction(async (tx) => {
@@ -156,6 +171,11 @@ export async function POST(req: NextRequest) {
     const rl = await rateLimitAsync(rlKey, { limit: 10, windowMs: 60_000 });
     if (!rl.success) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
+    // Verify callback authenticity (defense in depth on top of payment re-check)
+    if (!isValidCallbackSecret(req.nextUrl.searchParams.get("key"))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const orderNumber = req.nextUrl.searchParams.get("order");

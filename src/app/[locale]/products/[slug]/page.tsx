@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { ProductDetailClient } from "./product-detail-client";
 import type { Metadata } from "next";
-import { sanitizeSlug } from "@/lib/utils";
+import { sanitizeSlug, serializeJsonLd } from "@/lib/utils";
 
 export const revalidate = 60;
 
@@ -191,7 +191,7 @@ export default async function ProductDetailPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <ProductDetailClient
         product={{

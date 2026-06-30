@@ -58,20 +58,30 @@ export async function POST(req: NextRequest) {
     }
 
     const priceMap = new Map(dbProducts.map((p) => [p.id, Number(p.price)]));
+    // Trusted display name per product (never trust client-supplied names)
+    const productNameMap = new Map(
+      dbProducts.map((p) => [p.id, p.nameMn || p.name])
+    );
 
     // Validate stock for variants
     const variantIds: string[] = items
       .filter((i: { variantId?: string }) => i.variantId)
       .map((i: { variantId: string }) => i.variantId);
 
-    let variantMap = new Map<string, { stock: number; productId: string }>();
+    let variantMap = new Map<
+      string,
+      { stock: number; productId: string; size: string | null; color: string | null }
+    >();
     if (variantIds.length > 0) {
       const uniqueVariantIds = [...new Set<string>(variantIds)];
       const dbVariants = await db.query.productVariants.findMany({
         where: inArray(productVariants.id, uniqueVariantIds),
       });
       variantMap = new Map(
-        dbVariants.map((v) => [v.id, { stock: v.stock, productId: v.productId }])
+        dbVariants.map((v) => [
+          v.id,
+          { stock: v.stock, productId: v.productId, size: v.size, color: v.color },
+        ])
       );
     }
 
@@ -177,16 +187,20 @@ export async function POST(req: NextRequest) {
         name: string;
         size?: string;
         color?: string;
-      }) => ({
-        orderId: order.id,
-        productId: item.productId,
-        variantId: item.variantId || null,
-        name: item.name,
-        size: item.size || null,
-        color: item.color || null,
-        quantity: item.quantity,
-        price: (priceMap.get(item.productId) || 0).toString(),
-      }))
+      }) => {
+        const variant = item.variantId ? variantMap.get(item.variantId) : undefined;
+        return {
+          orderId: order.id,
+          productId: item.productId,
+          variantId: item.variantId || null,
+          // Derive display fields from DB records, never trust client input
+          name: productNameMap.get(item.productId) || "",
+          size: variant?.size ?? null,
+          color: variant?.color ?? null,
+          quantity: item.quantity,
+          price: (priceMap.get(item.productId) || 0).toString(),
+        };
+      })
     );
 
     // Atomically increment coupon used count (with max_uses guard)

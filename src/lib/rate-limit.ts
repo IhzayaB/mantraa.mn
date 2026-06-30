@@ -93,7 +93,10 @@ export function rateLimit(
 }
 
 export function getRateLimitKey(request: Request, prefix: string): string {
+  // Prefer the platform-provided client IP (set by Vercel's proxy and not
+  // client-spoofable) before falling back to the leftmost X-Forwarded-For hop.
+  const realIp = request.headers.get("x-real-ip")?.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+  const ip = realIp || forwarded?.split(",")[0]?.trim() || "unknown";
   return `${prefix}:${ip}`;
 }

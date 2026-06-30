@@ -7,9 +7,17 @@ import {
   ADMIN_LOGIN_EMAIL,
   getPasswordResetIdentifier,
 } from "@/lib/password-reset";
+import { rateLimitAsync, getRateLimitKey } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    // Rate limit: 10 confirm attempts per minute per IP (brute-force guard)
+    const rlKey = getRateLimitKey(req, "password-reset-confirm");
+    const rl = await rateLimitAsync(rlKey, { limit: 10, windowMs: 60_000 });
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const body = await req.json();
     const email = String(body?.email || "").trim().toLowerCase();
     const token = String(body?.token || "").trim();
