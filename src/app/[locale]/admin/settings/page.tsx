@@ -30,16 +30,26 @@ const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: "Сошиал хаягууд",
     keys: [
-      { key: "FACEBOOK_URL", label: "Facebook", placeholder: "https://facebook.com/Munsel.mn" },
-      { key: "INSTAGRAM_URL", label: "Instagram", placeholder: "https://instagram.com/munsel.mn/" },
+      { key: "FACEBOOK_URL", label: "Facebook хаяг", placeholder: "https://facebook.com/Munsel.mn" },
+      { key: "INSTAGRAM_URL", label: "Instagram хаяг", placeholder: "https://instagram.com/munsel.mn/" },
+    ],
+  },
+  {
+    title: "Нөөцийн доод босго",
+    keys: [
+      { key: "LOW_STOCK_THRESHOLD_DEFAULT", label: "Ерөнхий босго", placeholder: "5", type: "number" },
+      { key: "LOW_STOCK_THRESHOLD_GOLD", label: "Алт", placeholder: "3", type: "number" },
+      { key: "LOW_STOCK_THRESHOLD_JEWELRY", label: "Гоёл", placeholder: "5", type: "number" },
+      { key: "LOW_STOCK_THRESHOLD_CORAL", label: "Шүр", placeholder: "4", type: "number" },
+      { key: "LOW_STOCK_THRESHOLD_OTHER", label: "Бусад", placeholder: "5", type: "number" },
     ],
   },
   {
     title: "QPay тохиргоо",
     keys: [
-      { key: "QPAY_INVOICE_CODE", label: "Invoice Code", placeholder: "" },
-      { key: "QPAY_USERNAME", label: "Username", placeholder: "" },
-      { key: "QPAY_PASSWORD", label: "Password", placeholder: "", type: "password" },
+      { key: "QPAY_INVOICE_CODE", label: "Нэхэмжлэлийн код", placeholder: "" },
+      { key: "QPAY_USERNAME", label: "Нэвтрэх нэр", placeholder: "" },
+      { key: "QPAY_PASSWORD", label: "Нууц үг", placeholder: "", type: "password" },
     ],
   },
 ];

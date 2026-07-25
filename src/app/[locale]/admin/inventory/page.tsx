@@ -1,5 +1,5 @@
 import { db, sqlRows } from "@/lib/db";
-import { sql } from "drizzle-orm";
+import { sql, inArray } from "drizzle-orm";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { Link } from "@/i18n/routing";
 import { auth } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { hasAdminPermission } from "@/lib/admin-permissions";
 import { redirect } from "next/navigation";
 import { FilterPresetsClient } from "./filter-presets-client";
 import { RefreshButton } from "./refresh-button";
+import { storeSettings } from "@/lib/db/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -119,11 +120,11 @@ function deltaTextClass(value: unknown): string {
   return n > 0 ? "text-emerald-600 font-medium" : "text-rose-600 font-medium";
 }
 
-function stockState(total: number): { label: string; className: string } {
+function stockState(total: number, lowThreshold: number): { label: string; className: string } {
   if (total <= 0) {
     return { label: "Дууссан", className: "bg-rose-100 text-rose-700" };
   }
-  if (total <= LOW_STOCK_THRESHOLD) {
+  if (total <= lowThreshold) {
     return { label: "Бага", className: "bg-amber-100 text-amber-700" };
   }
   return { label: "Хэвийн", className: "bg-emerald-100 text-emerald-700" };
@@ -141,6 +142,8 @@ function buildInventoryHref(filters: {
   channel: string;
   stock: string;
   movement: string;
+  reason: string;
+  aging: string;
 }): string {
   const params = new URLSearchParams();
   if (filters.q.trim()) params.set("q", filters.q.trim());
@@ -148,8 +151,18 @@ function buildInventoryHref(filters: {
   if (filters.channel !== "all") params.set("channel", filters.channel);
   if (filters.stock !== "all") params.set("stock", filters.stock);
   if (filters.movement !== "all") params.set("movement", filters.movement);
+  if (filters.reason !== "all") params.set("reason", filters.reason);
+  if (filters.aging !== "all") params.set("aging", filters.aging);
   const qs = params.toString();
   return qs ? `/admin/inventory?${qs}` : "/admin/inventory";
+}
+
+function csvValue(value: unknown): string {
+  const text = String(value ?? "");
+  if (text.includes(",") || text.includes("\n") || text.includes('"')) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
 }
 
 export default async function InventoryPage({
@@ -173,6 +186,8 @@ export default async function InventoryPage({
   const rawChannel = readParam(resolvedSearchParams, "channel", "all");
   const rawStock = readParam(resolvedSearchParams, "stock", "all");
   const rawMovement = readParam(resolvedSearchParams, "movement", "all");
+  const rawReason = readParam(resolvedSearchParams, "reason", "all");
+  const rawAging = readParam(resolvedSearchParams, "aging", "all");
 
   const inventoryTypeFilter = ["all", "gold", "jewelry", "coral", "other"].includes(rawType)
     ? rawType
@@ -188,6 +203,52 @@ export default async function InventoryPage({
   )
     ? rawMovement
     : "all";
+  const reasonFilter = rawReason.trim() ? rawReason.trim() : "all";
+  const agingFilter = ["all", "0-30", "31-60", "61-90", "90+"].includes(rawAging)
+    ? rawAging
+    : "all";
+
+  const settingsRows = await db
+    .select({ key: storeSettings.key, value: storeSettings.value })
+    .from(storeSettings)
+    .where(
+      inArray(storeSettings.key, [
+        "LOW_STOCK_THRESHOLD_DEFAULT",
+        "LOW_STOCK_THRESHOLD_GOLD",
+        "LOW_STOCK_THRESHOLD_JEWELRY",
+        "LOW_STOCK_THRESHOLD_CORAL",
+        "LOW_STOCK_THRESHOLD_OTHER",
+      ])
+    );
+
+  const settingsMap = new Map(settingsRows.map((row) => [row.key, row.value]));
+  const thresholdDefault = Math.max(
+    0,
+    Number(settingsMap.get("LOW_STOCK_THRESHOLD_DEFAULT") ?? LOW_STOCK_THRESHOLD) || LOW_STOCK_THRESHOLD
+  );
+  const thresholdGold = Math.max(
+    0,
+    Number(settingsMap.get("LOW_STOCK_THRESHOLD_GOLD") ?? thresholdDefault) || thresholdDefault
+  );
+  const thresholdJewelry = Math.max(
+    0,
+    Number(settingsMap.get("LOW_STOCK_THRESHOLD_JEWELRY") ?? thresholdDefault) || thresholdDefault
+  );
+  const thresholdCoral = Math.max(
+    0,
+    Number(settingsMap.get("LOW_STOCK_THRESHOLD_CORAL") ?? thresholdDefault) || thresholdDefault
+  );
+  const thresholdOther = Math.max(
+    0,
+    Number(settingsMap.get("LOW_STOCK_THRESHOLD_OTHER") ?? thresholdDefault) || thresholdDefault
+  );
+
+  const lowThresholdByTypeSql = sql`CASE
+    WHEN p.inventory_type = 'gold' THEN ${thresholdGold}
+    WHEN p.inventory_type = 'jewelry' THEN ${thresholdJewelry}
+    WHEN p.inventory_type = 'coral' THEN ${thresholdCoral}
+    ELSE ${thresholdOther}
+  END`;
 
   const queryFilterSql = rawQuery
     ? sql` AND (
@@ -209,14 +270,35 @@ export default async function InventoryPage({
     stockFilter === "out"
       ? sql` AND (pv.online_stock + pv.offline_stock) = 0`
       : stockFilter === "low"
-      ? sql` AND (pv.online_stock + pv.offline_stock) <= ${LOW_STOCK_THRESHOLD}`
+      ? sql` AND (pv.online_stock + pv.offline_stock) <= ${lowThresholdByTypeSql}`
       : sql``;
   const movementFilterSql =
     movementFilter !== "all"
       ? sql` AND im.movement_type = ${movementFilter}`
       : sql``;
+  const reasonFilterSql =
+    reasonFilter !== "all"
+      ? sql` AND split_part(COALESCE(im.note, ''), ':', 1) = ${reasonFilter}`
+      : sql``;
+  const agingFilterSql =
+    agingFilter === "all"
+      ? sql``
+      : sql` AND CASE
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '30 days' THEN '0-30'
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '60 days' THEN '31-60'
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '90 days' THEN '61-90'
+          ELSE '90+'
+        END = ${agingFilter}`;
 
-  const [summaryResult, byMaterialResult, lowStockResult, movementsResult] = await Promise.all([
+  const [
+    summaryResult,
+    byMaterialResult,
+    lowStockResult,
+    movementsResult,
+    movementReasonResult,
+    agingResult,
+    reservedRiskResult,
+  ] = await Promise.all([
     db.execute(sql`
       SELECT
         SUM(pv.online_stock)::int AS online_quantity,
@@ -234,6 +316,7 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${stockFilterSql}
+      ${agingFilterSql}
     `),
     db.execute(sql`
       SELECT
@@ -250,6 +333,7 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${stockFilterSql}
+      ${agingFilterSql}
       GROUP BY 1, 2, 3, 4
       ORDER BY 1 ASC, 3 DESC NULLS LAST
       LIMIT 200
@@ -277,6 +361,7 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${stockFilterSql}
+      ${agingFilterSql}
       ORDER BY (pv.online_stock + pv.offline_stock) ASC, p.updated_at DESC
       LIMIT 30
     `),
@@ -300,8 +385,89 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${movementFilterSql}
+      ${reasonFilterSql}
       ORDER BY im.created_at DESC
       LIMIT 40
+    `),
+    db.execute(sql`
+      SELECT
+        COALESCE(NULLIF(split_part(COALESCE(im.note, ''), ':', 1), ''), 'unspecified') AS reason_key,
+        COUNT(*)::int AS movement_count,
+        SUM(im.quantity_delta)::int AS quantity_delta,
+        COALESCE(SUM(im.weight_delta_grams), 0)::numeric(12,3) AS weight_delta_grams
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      WHERE 1=1
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${channelFilterSql}
+      ${movementFilterSql}
+      ${reasonFilterSql}
+      GROUP BY 1
+      ORDER BY movement_count DESC, reason_key ASC
+      LIMIT 20
+    `),
+    db.execute(sql`
+      WITH last_moves AS (
+        SELECT
+          pv.id AS variant_id,
+          MAX(im.created_at) AS last_moved_at
+        FROM product_variants pv
+        LEFT JOIN inventory_movements im ON im.variant_id = pv.id
+        GROUP BY pv.id
+      )
+      SELECT
+        CASE
+          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '30 days' THEN '0-30'
+          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '60 days' THEN '31-60'
+          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '90 days' THEN '61-90'
+          ELSE '90+'
+        END AS bucket,
+        COUNT(*)::int AS variant_count,
+        SUM((pv.online_stock + pv.offline_stock))::int AS total_quantity,
+        COALESCE(SUM(pv.total_weight_grams), 0)::numeric(12,3) AS total_weight_grams,
+        COALESCE(SUM((pv.online_stock + pv.offline_stock) * COALESCE(p.cost_price, 0)), 0)::numeric(14,2) AS total_cost_value
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      LEFT JOIN last_moves ON last_moves.variant_id = pv.id
+      WHERE p.active = true
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${channelFilterSql}
+      ${agingFilterSql}
+      GROUP BY 1
+      ORDER BY CASE bucket
+        WHEN '0-30' THEN 1
+        WHEN '31-60' THEN 2
+        WHEN '61-90' THEN 3
+        ELSE 4
+      END
+    `),
+    db.execute(sql`
+      SELECT
+        pv.id,
+        p.id AS product_id,
+        p.name_mn AS product_name,
+        p.inventory_type,
+        pv.sku,
+        pv.size,
+        pv.color_mn,
+        pv.color,
+        pv.online_stock,
+        pv.reserved_online_stock,
+        (pv.online_stock - pv.reserved_online_stock)::int AS available_online_stock,
+        pv.offline_stock,
+        (pv.online_stock + pv.offline_stock)::int AS total_stock
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      WHERE p.active = true
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${channelFilterSql}
+      ${agingFilterSql}
+      AND pv.reserved_online_stock > 0
+      ORDER BY (pv.online_stock - pv.reserved_online_stock) ASC, pv.reserved_online_stock DESC
+      LIMIT 25
     `),
   ]);
 
@@ -338,6 +504,37 @@ export default async function InventoryPage({
     purity_label: string | null;
   }>(movementsResult);
 
+  const movementReasons = sqlRows<{
+    reason_key: string;
+    movement_count: number | string;
+    quantity_delta: number | string;
+    weight_delta_grams: number | string;
+  }>(movementReasonResult);
+
+  const stockAging = sqlRows<{
+    bucket: "0-30" | "31-60" | "61-90" | "90+";
+    variant_count: number | string;
+    total_quantity: number | string;
+    total_weight_grams: number | string;
+    total_cost_value: number | string;
+  }>(agingResult);
+
+  const reservedRisk = sqlRows<{
+    id: string;
+    product_id: string;
+    product_name: string;
+    inventory_type: string | null;
+    sku: string | null;
+    size: string | null;
+    color_mn: string | null;
+    color: string | null;
+    online_stock: number | string | null;
+    reserved_online_stock: number | string | null;
+    available_online_stock: number | string | null;
+    offline_stock: number | string | null;
+    total_stock: number | string | null;
+  }>(reservedRiskResult);
+
   const lowStock = sqlRows<{
     id: string;
     product_id: string;
@@ -355,11 +552,48 @@ export default async function InventoryPage({
     purity_label: string | null;
   }>(lowStockResult);
 
-  const criticalStock = lowStock.filter((row) => Number(row.total_stock ?? 0) <= LOW_STOCK_THRESHOLD).slice(0, 15);
+  const thresholdForType = (inventoryType: string | null | undefined): number => {
+    if (inventoryType === "gold") return thresholdGold;
+    if (inventoryType === "jewelry") return thresholdJewelry;
+    if (inventoryType === "coral") return thresholdCoral;
+    return thresholdOther;
+  };
+
+  const criticalStock = lowStock
+    .filter((row) => Number(row.total_stock ?? 0) <= thresholdForType(row.inventory_type))
+    .slice(0, 15);
   const totalSaleValue = Number(summary?.total_sale_value ?? 0);
   const totalCostValue = Number(summary?.total_cost_value ?? 0);
   const totalMarginValue = totalSaleValue - totalCostValue;
   const marginPercent = totalSaleValue > 0 ? (totalMarginValue / totalSaleValue) * 100 : null;
+  const totalReservedOnline = reservedRisk.reduce(
+    (sum, row) => sum + Number(row.reserved_online_stock ?? 0),
+    0
+  );
+  const totalAvailableOnline = reservedRisk.reduce(
+    (sum, row) => sum + Number(row.available_online_stock ?? 0),
+    0
+  );
+  const riskReservedCount = reservedRisk.filter(
+    (row) => Number(row.available_online_stock ?? 0) <= thresholdForType(row.inventory_type)
+  ).length;
+
+  const reasonLabelMap: Record<string, string> = {
+    purchase: "Худалдан авалт",
+    return_supplier: "Нийлүүлэгчид буцаалт",
+    loss: "Алдагдал",
+    correction: "Засварлалт",
+    transfer: "Шилжүүлэг",
+    cycle_count: "Тооллого",
+    unspecified: "Тайлбаргүй",
+  };
+
+  const agingLabelMap: Record<string, string> = {
+    "0-30": "0-30 хоног",
+    "31-60": "31-60 хоног",
+    "61-90": "61-90 хоног",
+    "90+": "90+ хоног",
+  };
 
   const fetchedAt = new Intl.DateTimeFormat("mn-MN", {
     month: "2-digit",
@@ -374,7 +608,43 @@ export default async function InventoryPage({
     channel: channelFilter,
     stock: stockFilter,
     movement: movementFilter,
+    reason: reasonFilter,
+    aging: agingFilter,
   };
+
+  const agingCsv = [
+    ["bucket", "variant_count", "total_quantity", "total_weight_grams", "total_cost_value"],
+    ...stockAging.map((row) => [
+      row.bucket,
+      String(row.variant_count ?? 0),
+      String(row.total_quantity ?? 0),
+      String(row.total_weight_grams ?? 0),
+      String(row.total_cost_value ?? 0),
+    ]),
+  ]
+    .map((cols) => cols.map(csvValue).join(","))
+    .join("\n");
+
+  const reservedRiskCsv = [
+    ["product_name", "inventory_type", "sku", "size", "color", "online_stock", "reserved_online_stock", "available_online_stock", "offline_stock", "total_stock"],
+    ...reservedRisk.map((row) => [
+      row.product_name,
+      row.inventory_type ?? "",
+      row.sku ?? "",
+      row.size ?? "",
+      row.color_mn ?? row.color ?? "",
+      String(row.online_stock ?? 0),
+      String(row.reserved_online_stock ?? 0),
+      String(row.available_online_stock ?? 0),
+      String(row.offline_stock ?? 0),
+      String(row.total_stock ?? 0),
+    ]),
+  ]
+    .map((cols) => cols.map(csvValue).join(","))
+    .join("\n");
+
+  const agingCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(agingCsv)}`;
+  const reservedRiskCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(reservedRiskCsv)}`;
 
   return (
     <div className="space-y-6">
@@ -383,7 +653,7 @@ export default async function InventoryPage({
           <div>
             <h1 className="text-2xl font-bold">Агуулахын нөөц</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Жин болон ширхэгээр хянах нөөцийн хяналт. Онлайн болон оффлайн нөөцийг тусад нь харуулна.
+              Жин болон ширхэгээр хянах нөөцийн хяналт. Вэб болон дэлгүүрийн нөөцийг тусад нь харуулна.
             </p>
           </div>
           <RefreshButton fetchedAt={fetchedAt} />
@@ -412,7 +682,7 @@ export default async function InventoryPage({
         <FilterPresetsClient userId={session?.user?.id || "unknown"} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Шүүлтүүр</h2>
-          <Link href={buildInventoryHref({ q: "", type: "all", channel: "all", stock: "all", movement: "all" })} className="text-sm text-muted-foreground hover:text-foreground">
+          <Link href={buildInventoryHref({ q: "", type: "all", channel: "all", stock: "all", movement: "all", reason: "all", aging: "all" })} className="text-sm text-muted-foreground hover:text-foreground">
             Бүгдийг цэвэрлэх
           </Link>
         </div>
@@ -429,6 +699,8 @@ export default async function InventoryPage({
           <input type="hidden" name="channel" value={channelFilter} />
           <input type="hidden" name="stock" value={stockFilter} />
           <input type="hidden" name="movement" value={movementFilter} />
+          <input type="hidden" name="reason" value={reasonFilter} />
+          <input type="hidden" name="aging" value={agingFilter} />
           <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
             Хайх
           </button>
@@ -459,7 +731,7 @@ export default async function InventoryPage({
             {[
               { key: "all", label: "Бүгд" },
               { key: "online", label: "Онлайн" },
-              { key: "offline", label: "Оффлайн" },
+              { key: "offline", label: "Дэлгүүр" },
             ].map((item) => (
               <Link
                 key={item.key}
@@ -475,7 +747,7 @@ export default async function InventoryPage({
             <span className="text-muted-foreground">Нөөцийн төлөв:</span>
             {[
               { key: "all", label: "Бүгд" },
-              { key: "low", label: "Бага (<=5)" },
+              { key: "low", label: `Бага (<= төрөл тус бүрийн босго)` },
               { key: "out", label: "Дууссан" },
             ].map((item) => (
               <Link
@@ -507,6 +779,42 @@ export default async function InventoryPage({
               </Link>
             ))}
           </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="text-muted-foreground">Шалтгаанаар:</span>
+            <Link
+              href={buildInventoryHref({ ...currentFilters, reason: "all" })}
+              className={`rounded border px-2 py-1 ${reasonFilter === "all" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+            >
+              Бүгд
+            </Link>
+            {reasonFilter !== "all" ? (
+              <span className="rounded border px-2 py-1 bg-muted">{reasonLabelMap[reasonFilter] ?? reasonFilter}</span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="text-muted-foreground">Насжилт:</span>
+            {[
+              { key: "all", label: "Бүгд" },
+              { key: "0-30", label: "0-30" },
+              { key: "31-60", label: "31-60" },
+              { key: "61-90", label: "61-90" },
+              { key: "90+", label: "90+" },
+            ].map((item) => (
+              <Link
+                key={item.key}
+                href={buildInventoryHref({ ...currentFilters, aging: item.key })}
+                className={`rounded border px-2 py-1 ${agingFilter === item.key ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            Бага нөөцийн босго: Алт {thresholdGold}, Гоёл {thresholdJewelry}, Шүр {thresholdCoral}, Бусад {thresholdOther}
+          </p>
         </div>
       </section>
 
@@ -519,7 +827,7 @@ export default async function InventoryPage({
           <p className="text-xs text-muted-foreground">Нийт нөөц (ширхэг)</p>
           <p className="text-xl font-semibold mt-1">{formatInt(summary?.total_quantity)}</p>
           <p className="text-xs text-muted-foreground mt-1">
-            Онлайн: {formatInt(summary?.online_quantity)} | Оффлайн: {formatInt(summary?.offline_quantity)}
+            Вэб: {formatInt(summary?.online_quantity)} | Дэлгүүр: {formatInt(summary?.offline_quantity)}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
@@ -529,7 +837,25 @@ export default async function InventoryPage({
         <div className="rounded-lg border bg-card p-4">
           <p className="text-xs text-muted-foreground">Зөвхөн оффлайн бараа</p>
           <p className="text-xl font-semibold mt-1">{formatInt(summary?.offline_only_product_count)}</p>
-          <p className="text-xs text-muted-foreground mt-1">Онлайнаар харагдахгүй SKU тоо</p>
+          <p className="text-xs text-muted-foreground mt-1">Вэб дээр харагдахгүй барааны тоо</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Захиалгад авсан вэбийн нөөц</p>
+          <p className="text-xl font-semibold mt-1">{formatInt(totalReservedOnline)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Хүлээгдэж буй захиалгад урьдчилан авсан тоо</p>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Вэб дээр шууд зарах боломжтой</p>
+          <p className="text-xl font-semibold mt-1">{formatInt(totalAvailableOnline)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Вэбийн нөөц - Захиалгад авсан</p>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Урьдчилсан авалт өндөртэй SKU</p>
+          <p className="text-xl font-semibold mt-1">{formatInt(riskReservedCount)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Боломжит вэбийн нөөц ≤ тухайн төрлийн босго</p>
         </div>
       </div>
 
@@ -553,9 +879,214 @@ export default async function InventoryPage({
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <section className="rounded-lg border bg-card overflow-hidden">
+          <div className="p-4 border-b">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Хөдөлгөөний шалтгааны тойм</h2>
+              {reasonFilter !== "all" ? (
+                <Link
+                  href={buildInventoryHref({ ...currentFilters, reason: "all" })}
+                  className="text-xs rounded border px-2 py-1 hover:bg-muted"
+                >
+                  Шалтгаан цэвэрлэх
+                </Link>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Тэмдэглэл дэх шалтгааны кодоор задлан тооцов</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium">Шалтгаан</th>
+                  <th className="text-right px-3 py-2 font-medium">Хөдөлгөөн</th>
+                  <th className="text-right px-3 py-2 font-medium">Ширхэг Δ</th>
+                  <th className="text-right px-3 py-2 font-medium">Жин Δ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movementReasons.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">
+                      Шалтгааны өгөгдөл алга байна.
+                    </td>
+                  </tr>
+                ) : (
+                  movementReasons.map((row) => (
+                    <tr key={row.reason_key} className="border-t">
+                      <td className="px-3 py-2">
+                        <Link
+                          href={buildInventoryHref({ ...currentFilters, reason: row.reason_key })}
+                          className={`underline-offset-2 hover:underline ${reasonFilter === row.reason_key ? "font-medium" : ""}`}
+                        >
+                          {reasonLabelMap[row.reason_key] ?? row.reason_key}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.movement_count)}</td>
+                      <td className={`px-3 py-2 text-right ${deltaTextClass(row.quantity_delta)}`}>
+                        {formatSignedInt(row.quantity_delta)}
+                      </td>
+                      <td className={`px-3 py-2 text-right ${deltaTextClass(row.weight_delta_grams)}`}>
+                        {formatSignedGrams(row.weight_delta_grams)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="rounded-lg border bg-card overflow-hidden">
+          <div className="p-4 border-b">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Нөөцийн насжилт (сүүлийн хөдөлгөөнөөр)</h2>
+              <div className="flex items-center gap-2">
+                {agingFilter !== "all" ? (
+                  <Link
+                    href={buildInventoryHref({ ...currentFilters, aging: "all" })}
+                    className="text-xs rounded border px-2 py-1 hover:bg-muted"
+                  >
+                    Насжилт цэвэрлэх
+                  </Link>
+                ) : null}
+                <a
+                  href={agingCsvHref}
+                  download="inventory-aging.csv"
+                  className="text-xs rounded border px-2 py-1 hover:bg-muted"
+                >
+                  CSV татах
+                </a>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Олон хоног хөдөлгөөнгүй SKU-г эрт илрүүлнэ</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/40">
+                <tr>
+                  <th className="text-left px-3 py-2 font-medium">Насжилт</th>
+                  <th className="text-right px-3 py-2 font-medium">SKU</th>
+                  <th className="text-right px-3 py-2 font-medium">Нөөц</th>
+                  <th className="text-right px-3 py-2 font-medium">Жин</th>
+                  <th className="text-right px-3 py-2 font-medium">Өртөг</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stockAging.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
+                      Насжилтын өгөгдөл алга байна.
+                    </td>
+                  </tr>
+                ) : (
+                  stockAging.map((row) => (
+                    <tr key={row.bucket} className="border-t">
+                      <td className="px-3 py-2">
+                        <Link
+                          href={buildInventoryHref({ ...currentFilters, aging: row.bucket })}
+                          className={`underline-offset-2 hover:underline ${agingFilter === row.bucket ? "font-medium" : ""}`}
+                        >
+                          {agingLabelMap[row.bucket] ?? row.bucket}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.variant_count)}</td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.total_quantity)}</td>
+                      <td className="px-3 py-2 text-right">{formatGrams(row.total_weight_grams)}</td>
+                      <td className="px-3 py-2 text-right">{formatMoney(row.total_cost_value)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
       <section className="rounded-lg border bg-card overflow-hidden">
         <div className="p-4 border-b">
-          <h2 className="font-semibold">Анхаарах нөөц (&lt;= 5)</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Урьдчилсан авалтын эрсдэлийн жагсаалт</h2>
+            <a
+              href={reservedRiskCsvHref}
+              download="inventory-reserve-risk.csv"
+              className="text-xs rounded border px-2 py-1 hover:bg-muted"
+            >
+              CSV татах
+            </a>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">Вэбийн боломжит нөөц бага, харин урьдчилан авалттай SKU</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium">Бараа</th>
+                <th className="text-left px-3 py-2 font-medium">SKU/Хувилбар</th>
+                <th className="text-right px-3 py-2 font-medium">Вэб</th>
+                <th className="text-right px-3 py-2 font-medium">Reserve</th>
+                <th className="text-right px-3 py-2 font-medium">Боломжит</th>
+                <th className="text-right px-3 py-2 font-medium">Дэлгүүр</th>
+                <th className="text-left px-3 py-2 font-medium">Үйлдэл</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reservedRisk.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                    Урьдчилсан авалтын эрсдэлтэй SKU алга байна.
+                  </td>
+                </tr>
+              ) : (
+                reservedRisk.slice(0, 15).map((row) => {
+                  const available = Number(row.available_online_stock ?? 0);
+                  const isRisk = available <= thresholdForType(row.inventory_type);
+                  const variantMeta = [
+                    row.sku ? `SKU: ${row.sku}` : null,
+                    row.size ? `Хэмжээ: ${row.size}` : null,
+                    (row.color_mn ?? row.color) ? `Өнгө: ${row.color_mn ?? row.color}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" | ");
+
+                  return (
+                    <tr key={row.id} className="border-t">
+                      <td className="px-3 py-2">
+                        <div className="font-medium">{row.product_name}</div>
+                        <div className="text-xs text-muted-foreground">{formatInventoryType(row.inventory_type)}</div>
+                      </td>
+                      <td className="px-3 py-2 text-xs text-muted-foreground">{variantMeta || "-"}</td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.online_stock)}</td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.reserved_online_stock)}</td>
+                      <td className={`px-3 py-2 text-right ${isRisk ? "text-rose-600 font-semibold" : ""}`}>
+                        {formatInt(row.available_online_stock)}
+                      </td>
+                      <td className="px-3 py-2 text-right">{formatInt(row.offline_stock)}</td>
+                      <td className="px-3 py-2">
+                        {canManageInventory ? (
+                          <Link
+                            href="/admin/stock"
+                            className="inline-flex items-center rounded border px-2 py-1 text-xs hover:bg-muted"
+                          >
+                            Нөөц тохируулах
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Харах</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-lg border bg-card overflow-hidden">
+        <div className="p-4 border-b">
+          <h2 className="font-semibold">Анхаарах нөөц (төрөл тус бүрийн босгоор)</h2>
           <p className="text-xs text-muted-foreground mt-1">Түргэн нөхөх шаардлагатай хувилбарууд</p>
         </div>
         <div className="overflow-x-auto">
@@ -582,7 +1113,7 @@ export default async function InventoryPage({
               ) : (
                 criticalStock.map((row) => {
                   const total = Number(row.total_stock ?? 0);
-                  const state = stockState(total);
+                  const state = stockState(total, thresholdForType(row.inventory_type));
                   const variantMeta = [
                     row.size ? `Хэмжээ: ${row.size}` : null,
                     (row.color_mn ?? row.color) ? `Өнгө: ${row.color_mn ?? row.color}` : null,

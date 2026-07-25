@@ -52,6 +52,12 @@ export async function PUT(req: NextRequest) {
       "SHIPPING_COST",
       "QPAY_INVOICE_CODE", "QPAY_USERNAME", "QPAY_PASSWORD",
       "STORE_NAME", "STORE_PHONE", "STORE_ADDRESS",
+      "FACEBOOK_URL", "INSTAGRAM_URL",
+      "LOW_STOCK_THRESHOLD_DEFAULT",
+      "LOW_STOCK_THRESHOLD_GOLD",
+      "LOW_STOCK_THRESHOLD_JEWELRY",
+      "LOW_STOCK_THRESHOLD_CORAL",
+      "LOW_STOCK_THRESHOLD_OTHER",
     ];
 
     const validEntries = entries.filter(([key]) => ALLOWED_KEYS.includes(key.trim()));

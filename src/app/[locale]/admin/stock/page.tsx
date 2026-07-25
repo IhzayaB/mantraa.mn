@@ -6,11 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Loader2, Save, Search, AlertTriangle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { LOW_STOCK_THRESHOLD, availableOnline } from "@/lib/inventory";
+import * as XLSX from "xlsx";
 
 const REASONS = [
   { value: "purchase", label: "Худалдан авалт" },
@@ -22,6 +31,19 @@ const REASONS = [
 ];
 
 type StockDraft = { online: number; offline: number };
+
+type ImportStatus = "ready" | "skipped" | "invalid";
+
+interface ImportPreviewRow {
+  rowNumber: number;
+  status: ImportStatus;
+  message: string;
+  sku: string;
+  variantId: string;
+  productName: string;
+  online?: number;
+  offline?: number;
+}
 
 interface Variant {
   id: string;
@@ -56,8 +78,29 @@ export default function AdminStockPage() {
   const [showLowOnly, setShowLowOnly] = useState(false);
   const [reason, setReason] = useState("purchase");
   const [globalNote, setGlobalNote] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewRows, setPreviewRows] = useState<ImportPreviewRow[]>([]);
+  const [pendingImported, setPendingImported] = useState<Record<string, StockDraft>>({});
+  const [pendingReason, setPendingReason] = useState<string | null>(null);
+  const [pendingNote, setPendingNote] = useState<string | null>(null);
   // variantId → { online, offline }
   const [changes, setChanges] = useState<Record<string, StockDraft>>({});
+
+  const normalizeHeader = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/\s+/g, "")
+      .replace(/[_-]/g, "");
+
+  const parseStockInt = (value: unknown): number | undefined => {
+    if (value === null || value === undefined) return undefined;
+    const text = String(value).trim();
+    if (!text) return undefined;
+    const n = Number(text);
+    if (!Number.isFinite(n)) return undefined;
+    return Math.max(0, Math.floor(n));
+  };
 
   useEffect(() => {
     if (status === "loading") return;
@@ -135,6 +178,229 @@ export default function AdminStockPage() {
   };
 
   const changedCount = Object.keys(changes).length;
+
+  const downloadImportTemplate = () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["sku", "variantId", "onlineStock", "offlineStock", "reasonCode", "note"],
+      ["MNS-RING-585-16", "", 5, 2, "correction", "Сарын тооллогын шинэчлэлт"],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, "stock_import");
+    XLSX.writeFile(wb, "stock-import-template.xlsx");
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!canWrite) {
+      toast.error("Танд нөөц засах эрх алга байна");
+      e.target.value = "";
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!sheet) throw new Error("Excel хуудас олдсонгүй");
+
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+        defval: "",
+      });
+      if (rows.length === 0) throw new Error("Импортлох мөр олдсонгүй");
+
+      const allVariants = products.flatMap((p) => p.variants);
+      const byId = new Map(allVariants.map((v) => [v.id, v]));
+      const variantProduct = new Map<string, string>();
+      for (const p of products) {
+        for (const v of p.variants) {
+          variantProduct.set(v.id, p.nameMn);
+        }
+      }
+
+      const bySku = new Map<string, Variant[]>();
+      for (const v of allVariants) {
+        const sku = String(v.sku ?? "").trim().toUpperCase();
+        if (!sku) continue;
+        bySku.set(sku, [...(bySku.get(sku) ?? []), v]);
+      }
+
+      const imported: Record<string, StockDraft> = {};
+      const nextPreviewRows: ImportPreviewRow[] = [];
+      const reasonSet = new Set<string>();
+      const noteSet = new Set<string>();
+
+      for (const [index, rawRow] of rows.entries()) {
+        const row: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(rawRow)) {
+          row[normalizeHeader(key)] = value;
+        }
+
+        const rowVariantId = String(
+          row.variantid ?? row.variant ?? row.id ?? ""
+        ).trim();
+        const rowSku = String(
+          row.sku ?? row.barcode ?? row.code ?? ""
+        )
+          .trim()
+          .toUpperCase();
+
+        const onlineParsed = parseStockInt(
+          row.onlinestock ?? row.online ?? row.webstock ?? row.web
+        );
+        const offlineParsed = parseStockInt(
+          row.offlinestock ?? row.offline ?? row.storestock ?? row.store
+        );
+
+        const baseRow: ImportPreviewRow = {
+          rowNumber: index + 2,
+          status: "invalid",
+          message: "",
+          sku: rowSku,
+          variantId: rowVariantId,
+          productName: "-",
+          online: onlineParsed,
+          offline: offlineParsed,
+        };
+
+        if (!rowVariantId && !rowSku) {
+          nextPreviewRows.push({
+            ...baseRow,
+            status: "skipped",
+            message: "SKU эсвэл хувилбарын ID байхгүй",
+          });
+          continue;
+        }
+
+        let variant: Variant | undefined;
+        if (rowVariantId) {
+          variant = byId.get(rowVariantId);
+        } else if (rowSku) {
+          const skuMatches = bySku.get(rowSku) ?? [];
+          if (skuMatches.length > 1) {
+            nextPreviewRows.push({
+              ...baseRow,
+              status: "invalid",
+              message: "Ижил SKU олон хувилбарт байна (хувилбарын ID ашиглана уу)",
+            });
+            continue;
+          }
+          variant = skuMatches[0];
+        }
+
+        if (!variant) {
+          nextPreviewRows.push({
+            ...baseRow,
+            status: "skipped",
+            message: "Хувилбар олдсонгүй",
+          });
+          continue;
+        }
+
+        if (onlineParsed === undefined && offlineParsed === undefined) {
+          nextPreviewRows.push({
+            ...baseRow,
+            status: "invalid",
+            variantId: variant.id,
+            productName: variantProduct.get(variant.id) ?? "-",
+            message: "Вэбийн эсвэл дэлгүүрийн нөөцийн утга хоосон/буруу байна",
+          });
+          continue;
+        }
+
+        const nextDraft = {
+          online: onlineParsed ?? (variant.onlineStock ?? variant.stock ?? 0),
+          offline: offlineParsed ?? (variant.offlineStock ?? 0),
+        };
+
+        const existing = imported[variant.id];
+        if (
+          existing &&
+          (existing.online !== nextDraft.online || existing.offline !== nextDraft.offline)
+        ) {
+          nextPreviewRows.push({
+            ...baseRow,
+            status: "invalid",
+            variantId: variant.id,
+            productName: variantProduct.get(variant.id) ?? "-",
+            message: "Нэг хувилбарт зөрүүтэй 2 мөр байна",
+            online: nextDraft.online,
+            offline: nextDraft.offline,
+          });
+          continue;
+        }
+
+        imported[variant.id] = nextDraft;
+        nextPreviewRows.push({
+          ...baseRow,
+          status: "ready",
+          variantId: variant.id,
+          productName: variantProduct.get(variant.id) ?? "-",
+          message: "Бэлэн",
+          online: nextDraft.online,
+          offline: nextDraft.offline,
+        });
+
+        const rowReason = String(row.reasoncode ?? row.reason ?? "").trim();
+        const rowNote = String(row.note ?? "").trim();
+        if (rowReason) reasonSet.add(rowReason);
+        if (rowNote) noteSet.add(rowNote);
+      }
+
+      const importedCount = Object.keys(imported).length;
+      if (importedCount === 0) {
+        throw new Error("Хүчинтэй импортын мөр олдсонгүй");
+      }
+
+      const autoReason = reasonSet.size === 1 ? Array.from(reasonSet)[0] : null;
+      const autoNote = noteSet.size === 1 ? Array.from(noteSet)[0] : null;
+
+      setPreviewRows(nextPreviewRows);
+      setPendingImported(imported);
+      setPendingReason(
+        autoReason && REASONS.some((r) => r.value === autoReason) ? autoReason : null
+      );
+      setPendingNote(autoNote || null);
+      setPreviewOpen(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Excel импортод алдаа гарлаа");
+    } finally {
+      setImporting(false);
+      e.target.value = "";
+    }
+  };
+
+  const applyImportPreview = () => {
+    const importedCount = Object.keys(pendingImported).length;
+    if (importedCount === 0) {
+      toast.error("Оруулахад бэлэн мөр олдсонгүй");
+      return;
+    }
+
+    setChanges((prev) => ({ ...prev, ...pendingImported }));
+
+    if (pendingReason) {
+      setReason(pendingReason);
+    }
+    if (pendingNote && !globalNote.trim()) {
+      setGlobalNote(pendingNote);
+    }
+
+    const readyCount = previewRows.filter((r) => r.status === "ready").length;
+    const skippedCount = previewRows.filter((r) => r.status === "skipped").length;
+    const invalidCount = previewRows.filter((r) => r.status === "invalid").length;
+
+    toast.success(
+      `Импорт амжилттай: ${readyCount} мөр нэмэгдлээ, алгассан ${skippedCount}, алдаатай ${invalidCount}`
+    );
+
+    setPreviewOpen(false);
+    setPendingImported({});
+    setPreviewRows([]);
+    setPendingReason(null);
+    setPendingNote(null);
+  };
 
   const handleSave = async () => {
     if (!canWrite) { toast.error("Танд нөөц засах эрх алга байна"); return; }
@@ -220,6 +486,89 @@ export default function AdminStockPage() {
 
   return (
     <div className="space-y-4">
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden p-0" showCloseButton={false}>
+          <DialogHeader className="px-4 pt-4">
+            <DialogTitle>Excel импорт шалгах</DialogTitle>
+            <DialogDescription>
+              Доорх мөрүүдээс зөвхөн "Бэлэн" төлөвтэй мөрийг баталгаажуулсны дараа нөөцийн өөрчлөлтөд нэмнэ.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-4 pb-2 text-xs text-muted-foreground">
+            Нийт: {previewRows.length} | Бэлэн: {previewRows.filter((r) => r.status === "ready").length} | Алгассан: {previewRows.filter((r) => r.status === "skipped").length} | Алдаатай: {previewRows.filter((r) => r.status === "invalid").length}
+          </div>
+
+          <div className="overflow-auto px-4 pb-4">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/40 sticky top-0">
+                <tr>
+                  <th className="text-left px-2 py-2">Мөр</th>
+                  <th className="text-left px-2 py-2">Төлөв</th>
+                  <th className="text-left px-2 py-2">Бараа</th>
+                  <th className="text-left px-2 py-2">SKU/ID</th>
+                  <th className="text-right px-2 py-2">Вэб</th>
+                  <th className="text-right px-2 py-2">Дэлгүүр</th>
+                  <th className="text-left px-2 py-2">Тайлбар</th>
+                </tr>
+              </thead>
+              <tbody>
+                {previewRows.map((row) => (
+                  <tr key={`${row.rowNumber}-${row.variantId}-${row.sku}`} className="border-t align-top">
+                    <td className="px-2 py-1.5">{row.rowNumber}</td>
+                    <td className="px-2 py-1.5">
+                      <span
+                        className={`inline-flex rounded px-1.5 py-0.5 ${
+                          row.status === "ready"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : row.status === "skipped"
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {row.status === "ready"
+                          ? "Бэлэн"
+                          : row.status === "skipped"
+                          ? "Алгассан"
+                          : "Алдаа"}
+                      </span>
+                    </td>
+                    <td className="px-2 py-1.5">{row.productName}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{row.sku || row.variantId || "-"}</td>
+                    <td className="px-2 py-1.5 text-right">{row.online ?? "-"}</td>
+                    <td className="px-2 py-1.5 text-right">{row.offline ?? "-"}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{row.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPreviewOpen(false);
+                setPendingImported({});
+                setPreviewRows([]);
+                setPendingReason(null);
+                setPendingNote(null);
+              }}
+            >
+              Цуцлах
+            </Button>
+            <Button
+              type="button"
+              onClick={applyImportPreview}
+              disabled={Object.keys(pendingImported).length === 0}
+            >
+              Бэлэн мөрүүдийг нэмэх ({Object.keys(pendingImported).length})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Toolbar */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -289,6 +638,35 @@ export default function AdminStockPage() {
                   Цуцлах
                 </Button>
               )}
+              <input
+                id="stock-import-file"
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleImportFile}
+                disabled={importing}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9"
+                disabled={importing}
+                onClick={() => document.getElementById("stock-import-file")?.click()}
+              >
+                {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Excel импорт
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-9"
+                onClick={downloadImportTemplate}
+              >
+                Загвар татах
+              </Button>
+              <p className="w-full text-[11px] text-muted-foreground">
+                Багана: SKU эсвэл хувилбарын ID, вэбийн нөөц, дэлгүүрийн нөөц, шалтгааны код, тэмдэглэл.
+              </p>
             </CardContent>
           </Card>
         )}
