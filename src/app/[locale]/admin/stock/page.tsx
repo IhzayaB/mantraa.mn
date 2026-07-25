@@ -220,7 +220,7 @@ export default function AdminStockPage() {
             <CardContent className="py-3 flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium whitespace-nowrap">Шалтгаан:</span>
-                <Select value={reason} onValueChange={setReason}>
+                <Select value={reason} onValueChange={(v) => { if (v) setReason(v); }}>
                   <SelectTrigger className="h-9 w-[180px]">
                     <SelectValue />
                   </SelectTrigger>
