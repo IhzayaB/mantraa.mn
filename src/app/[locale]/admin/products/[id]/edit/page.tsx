@@ -62,6 +62,18 @@ const INVENTORY_TYPES = [
   { value: "other", label: "Бусад" },
 ];
 
+// Standard jewelry purities so staff pick a known value instead of typing free text.
+const PURITY_PRESETS: { label: string; value: number; text: string }[] = [
+  { label: "24K", value: 999, text: "24K — 999 (цэвэр алт)" },
+  { label: "22K", value: 916, text: "22K — 916 сорьц" },
+  { label: "18K", value: 750, text: "18K — 750 сорьц" },
+  { label: "14K", value: 585, text: "14K — 585 сорьц" },
+  { label: "10K", value: 417, text: "10K — 417 сорьц" },
+  { label: "9K", value: 375, text: "9K — 375 сорьц" },
+  { label: "Мөнгө 925", value: 925, text: "Мөнгө — 925 (стерлинг)" },
+  { label: "Мөнгө 999", value: 999, text: "Мөнгө — 999 сорьц" },
+];
+
 interface Category { id: string; name: string; nameMn: string; }
 
 export default function EditProductPage() {
@@ -95,8 +107,8 @@ export default function EditProductPage() {
     colorOptions: [] as string[],
   });
 
-  const [variants, setVariants] = useState<Array<{ id?: string; size: string; color: string; colorMn: string; stock: number; onlineStock: number; offlineStock: number; totalWeightGrams: number; purityValue: string; purityLabel: string; sku: string }>>([
-    { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", sku: "" },
+  const [variants, setVariants] = useState<Array<{ id?: string; size: string; color: string; colorMn: string; stock: number; onlineStock: number; offlineStock: number; totalWeightGrams: number; purityValue: string; purityLabel: string; customPurity: boolean; sku: string }>>([
+    { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", customPurity: false, sku: "" },
   ]);
 
   const [newColor, setNewColor] = useState("");
@@ -158,6 +170,7 @@ export default function EditProductPage() {
               totalWeightGrams: Number(v.totalWeightGrams) || 0,
               purityValue: v.purityValue !== null && v.purityValue !== undefined ? String(v.purityValue) : "",
               purityLabel: v.purityLabel || "",
+              customPurity: Boolean(v.purityLabel && !PURITY_PRESETS.some((p) => p.label === v.purityLabel)),
               sku: v.sku || "",
             }));
           setVariants(mappedVariants);
@@ -190,7 +203,7 @@ export default function EditProductPage() {
   const addVariant = () => {
     setVariants([
       ...variants,
-      { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", sku: "" },
+      { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", customPurity: false, sku: "" },
     ]);
   };
 
@@ -198,9 +211,30 @@ export default function EditProductPage() {
     setVariants(variants.filter((_, i) => i !== index));
   };
 
-  const updateVariant = (index: number, field: string, value: string | number) => {
+  const updateVariant = (index: number, field: string, value: string | number | boolean) => {
     setVariants(
       variants.map((v, i) => (i === index ? { ...v, [field]: value } : v))
+    );
+  };
+
+  // Which purity option is selected for a variant (preset label, custom, or none).
+  const purityKey = (v: { customPurity?: boolean; purityLabel?: string; purityValue?: string | number }) => {
+    if (v.customPurity) return "__custom__";
+    if (v.purityLabel && PURITY_PRESETS.some((p) => p.label === v.purityLabel)) return v.purityLabel;
+    if (String(v.purityLabel ?? "").length > 0 || String(v.purityValue ?? "").length > 0) return "__custom__";
+    return "__none__";
+  };
+
+  const applyPurity = (index: number, key: string) => {
+    setVariants((prev) =>
+      prev.map((v, i) => {
+        if (i !== index) return v;
+        if (key === "__none__") return { ...v, customPurity: false, purityValue: "", purityLabel: "" };
+        if (key === "__custom__") return { ...v, customPurity: true };
+        const p = PURITY_PRESETS.find((x) => x.label === key);
+        if (!p) return v;
+        return { ...v, customPurity: false, purityValue: String(p.value), purityLabel: p.label };
+      })
     );
   };
 
@@ -263,7 +297,12 @@ export default function EditProductPage() {
       setLoading(false);
       return;
     }
-
+    // Weight-tracked goods (e.g. gold) must have a weight on every variant.
+    if (form.trackByWeight && variants.some((v) => !(Number(v.totalWeightGrams) > 0))) {
+      toast.error("Грамаар хянах барааны хувилбар бүрт жин (гр) бөглөнө үү");
+      setLoading(false);
+      return;
+    }
     try {
       const payloadVariants = variants.map((v) => ({
         ...v,
@@ -394,14 +433,17 @@ export default function EditProductPage() {
               <div>
                 <Label>Үнэ (₮)</Label>
                 <Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+                <p className="text-[11px] text-muted-foreground mt-1">Харилцагчийн төлөх зарах үнэ.</p>
               </div>
               <div>
                 <Label>Авсан үнэ (₮)</Label>
                 <Input type="number" value={form.costPrice} onChange={(e) => setForm({ ...form, costPrice: e.target.value })} />
+                <p className="text-[11px] text-muted-foreground mt-1">Ашиг тооцоход ашиглана. Харилцагчид харагдахгүй.</p>
               </div>
               <div>
-                <Label>Харьцуулах үнэ (₮)</Label>
+                <Label>Хямдралын өмнөх үнэ (₮)</Label>
                 <Input type="number" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} />
+                <p className="text-[11px] text-muted-foreground mt-1">Оруулбал зарах үнийн хажууд зурсан хуучин үнэ болж харагдана.</p>
               </div>
             </div>
           </CardContent>
@@ -421,7 +463,16 @@ export default function EditProductPage() {
             </div>
             <div>
               <Label>Нөөцийн төрөл</Label>
-              <Select value={form.inventoryType} onValueChange={(v) => setForm({ ...form, inventoryType: v || "jewelry" })}>
+              <Select
+                value={form.inventoryType}
+                onValueChange={(v) =>
+                  setForm({
+                    ...form,
+                    inventoryType: v || "jewelry",
+                    trackByWeight: v === "gold" ? true : form.trackByWeight,
+                  })
+                }
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -431,24 +482,33 @@ export default function EditProductPage() {
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-[11px] text-muted-foreground mt-1">Тайлан, шүүлтэд ашиглана. Алт сонгоход грамаар хянах автомат асна.</p>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="featured" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
-                <Label htmlFor="featured">Онцлох</Label>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="featured" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
+                  <span className="text-sm">Онцлох</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="active" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+                  <span className="text-sm">Идэвхтэй</span>
+                </label>
               </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="active" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
-                <Label htmlFor="active">Идэвхтэй</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="isOnline" checked={form.isOnline} onChange={(e) => setForm({ ...form, isOnline: e.target.checked })} />
-                <Label htmlFor="isOnline">Онлайнаар зарах</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="trackByWeight" checked={form.trackByWeight} onChange={(e) => setForm({ ...form, trackByWeight: e.target.checked })} />
-                <Label htmlFor="trackByWeight">Грамаар хянах</Label>
-              </div>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input type="checkbox" id="isOnline" className="mt-1" checked={form.isOnline} onChange={(e) => setForm({ ...form, isOnline: e.target.checked })} />
+                <span>
+                  <span className="text-sm font-medium">Онлайнаар зарах</span>
+                  <p className="text-[11px] text-muted-foreground">Тэмдэглэвэл вэб дэлгүүрт харагдана. Тэмдэглэхгүй бол зөвхөн дэлгүүрт (оффлайн) зарагдана.</p>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input type="checkbox" id="trackByWeight" className="mt-1" checked={form.trackByWeight} onChange={(e) => setForm({ ...form, trackByWeight: e.target.checked })} />
+                <span>
+                  <span className="text-sm font-medium">Грамаар хянах</span>
+                  <p className="text-[11px] text-muted-foreground">Алт мэт жингээр борлуулдаг бараанд асаана. Хувилбар бүрийн жин (гр) заавал бөглөнө.</p>
+                </span>
+              </label>
             </div>
 
             <div className="space-y-3 border rounded-lg p-3">
@@ -525,6 +585,9 @@ export default function EditProductPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Хэмжээ, өнгө бүрт тусдаа мөр нэмнэ. <b>Онлайн нөөц</b> — вэбээр зарагдах тоо. <b>Дэлгүүрийн нөөц</b> — дэлгүүрт байгаа тоо.
+            </p>
             {variants.map((variant, i) => (
               <div key={i} className="grid grid-cols-2 md:grid-cols-8 gap-3 p-3 bg-secondary/50 rounded-lg">
                 <div>
@@ -562,24 +625,40 @@ export default function EditProductPage() {
                   )}
                 </div>
                 <div>
-                  <Label className="text-xs">Онлайн нөөц</Label>
+                  <Label className="text-xs">Онлайн нөөц (вэб)</Label>
                   <Input type="number" value={variant.onlineStock} onChange={(e) => updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)} />
                 </div>
                 <div>
-                  <Label className="text-xs">Оффлайн нөөц</Label>
+                  <Label className="text-xs">Дэлгүүрийн нөөц</Label>
                   <Input type="number" value={variant.offlineStock} onChange={(e) => updateVariant(i, "offlineStock", parseInt(e.target.value) || 0)} />
                 </div>
                 <div>
-                  <Label className="text-xs">Жин (гр)</Label>
+                  <Label className="text-xs">Жин (гр){form.trackByWeight ? " *" : ""}</Label>
                   <Input type="number" step="0.001" value={variant.totalWeightGrams} onChange={(e) => updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)} />
                 </div>
-                <div>
+                <div className="md:col-span-2">
                   <Label className="text-xs">Сорьц</Label>
-                  <Input value={variant.purityValue} onChange={(e) => updateVariant(i, "purityValue", e.target.value)} placeholder="585" />
-                </div>
-                <div>
-                  <Label className="text-xs">Сорьц нэр</Label>
-                  <Input value={variant.purityLabel} onChange={(e) => updateVariant(i, "purityLabel", e.target.value)} placeholder="14K" />
+                  <Select
+                    value={purityKey(variant)}
+                    onValueChange={(v) => applyPurity(i, v || "__none__")}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Сонгох" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Сорьцгүй</SelectItem>
+                      {PURITY_PRESETS.map((p) => (
+                        <SelectItem key={p.label} value={p.label}>{p.text}</SelectItem>
+                      ))}
+                      <SelectItem value="__custom__">Бусад (гараар)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {variant.customPurity && (
+                    <div className="grid grid-cols-2 gap-1 mt-1">
+                      <Input className="h-9" value={variant.purityValue} onChange={(e) => updateVariant(i, "purityValue", e.target.value)} placeholder="585" />
+                      <Input className="h-9" value={variant.purityLabel} onChange={(e) => updateVariant(i, "purityLabel", e.target.value)} placeholder="14K" />
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-end">
                   {variants.length > 1 && (
