@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { products, productVariants, orderItems } from "@/lib/db/schema";
-import { eq, and, ne, sql } from "drizzle-orm";
+import { eq, and, ne, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
@@ -36,7 +36,7 @@ export async function GET(
   }
   const { id } = await params;
   const product = await db.query.products.findFirst({
-    where: eq(products.id, id),
+    where: and(eq(products.id, id), isNull(products.deletedAt)),
     with: { category: true, variants: true },
   });
 
@@ -115,7 +115,7 @@ export async function PUT(
 
     // Verify product exists
     const existing = await db.query.products.findFirst({
-      where: eq(products.id, id),
+      where: and(eq(products.id, id), isNull(products.deletedAt)),
     });
     if (!existing) {
       return NextResponse.json({ error: "Бүтээгдэхүүн олдсонгүй" }, { status: 404 });
@@ -319,45 +319,25 @@ export async function DELETE(
     }
 
     // Check if any order items reference this product
-    const existingOrderItem = await db.query.orderItems.findFirst({
-      where: eq(orderItems.productId, id),
-    });
-
-    if (existingOrderItem && product.active) {
-      // Soft delete: deactivate product to preserve order history
-      await db
-        .update(products)
-        .set({ active: false, updatedAt: new Date() })
-        .where(eq(products.id, id));
-      await logAudit({
-        session,
-        action: "delete",
-        entity: "product",
-        entityId: id,
-        summary: `Бүтээгдэхүүн идэвхгүй болгов: ${product.nameMn}`,
-      });
-      return NextResponse.json({ success: true, softDeleted: true });
-    }
-
-    // Hard delete: either no orders reference this product, or it's already inactive
-    // Remove order item references first (set productId to null via raw SQL since FK is NOT NULL)
-    if (existingOrderItem) {
-      await db.execute(
-        sql`UPDATE order_items SET product_id = NULL, variant_id = NULL WHERE product_id = ${id}`
-      );
-    }
-    await db.delete(productVariants).where(eq(productVariants.productId, id));
-    await db.delete(products).where(eq(products.id, id));
+    await db
+      .update(products)
+      .set({
+        active: false,
+        isOnline: false,
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(products.id, id));
 
     await logAudit({
       session,
       action: "delete",
       entity: "product",
       entityId: id,
-      summary: `Бүтээгдэхүүн устгав: ${product.nameMn}`,
+      summary: `Бүтээгдэхүүнийг устгасан төлөвт оруулав: ${product.nameMn}`,
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, softDeleted: true });
   } catch (error) {
     console.error("Delete product error:", error);
     return NextResponse.json({ error: "Failed to delete" }, { status: 500 });

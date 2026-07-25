@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { products, productVariants } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
@@ -244,6 +244,7 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const allProducts = await db.query.products.findMany({
+      where: isNull(products.deletedAt),
       with: { category: true, variants: true },
       orderBy: (products, { desc }) => [desc(products.createdAt)],
     });

@@ -164,6 +164,7 @@ export const products = pgTable("products", {
   isOnline: boolean("is_online").default(true).notNull(),
   inventoryType: varchar("inventory_type", { length: 30 }).default("jewelry").notNull(),
   trackByWeight: boolean("track_by_weight").default(false).notNull(),
+  deletedAt: timestamp("deleted_at", { mode: "date" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ([
@@ -172,6 +173,7 @@ export const products = pgTable("products", {
   index("products_featured_idx").on(table.featured),
   index("products_is_online_idx").on(table.isOnline),
   index("products_inventory_type_idx").on(table.inventoryType),
+  index("products_deleted_at_idx").on(table.deletedAt),
 ]));
 
 // ── Product Variants (size + stock) ────────────────

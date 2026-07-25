@@ -34,3 +34,54 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Database Backup and Recovery (Neon/Postgres)
+
+This project includes safe backup/restore scripts for accidental delete scenarios.
+
+### Prerequisites
+
+- `DATABASE_URL` is set to your Neon Postgres connection string
+- `pg_dump`, `pg_restore`, and `psql` are installed locally
+
+### Create backup
+
+```bash
+npm run db:backup
+```
+
+Optional retention cleanup:
+
+```bash
+BACKUP_RETENTION_DAYS=14 npm run db:backup
+```
+
+Backups are written to `backups/db/backup-YYYYMMDD-HHMMSS.dump`.
+
+### Restore backup
+
+```bash
+RESTORE_CONFIRM=YES npm run db:restore -- backups/db/backup-YYYYMMDD-HHMMSS.dump
+```
+
+Restore requires explicit confirmation via `RESTORE_CONFIRM=YES`.
+
+### Migrate soft-delete protection
+
+```bash
+npm run db:migrate
+```
+
+This applies the migration that adds `products.deleted_at` and keeps deleted products recoverable.
+
+### Recover a soft-deleted product only
+
+```bash
+psql "$DATABASE_URL" -v product_id='YOUR_PRODUCT_ID' -f scripts/db-recover-soft-deleted-product.sql
+```
+
+You can also restore from API:
+
+```bash
+POST /api/admin/products/:id/restore
+```
