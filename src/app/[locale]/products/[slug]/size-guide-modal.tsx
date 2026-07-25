@@ -9,13 +9,15 @@ type SizeGuideModalProps = {
 };
 
 const SIZE_GUIDE = [
-  { size: "NB", age: "0 сар", weight: "2.5-3.5 кг", height: "45-55 см" },
-  { size: "0-3M", age: "0-3 сар", weight: "3-6 кг", height: "55-62 см" },
-  { size: "3-6M", age: "3-6 сар", weight: "6-8 кг", height: "62-68 см" },
-  { size: "6-9M", age: "6-9 сар", weight: "8-9.5 кг", height: "68-74 см" },
-  { size: "9-12M", age: "9-12 сар", weight: "9.5-11 кг", height: "74-80 см" },
-  { size: "12-18M", age: "12-18 сар", weight: "11-12.5 кг", height: "80-86 см" },
-  { size: "18-24M", age: "18-24 сар", weight: "12.5-14 кг", height: "86-92 см" },
+  { size: "45", use: "Нарийн бөгж", note: "Дотоод тойрог ойролцоогоор 45 мм" },
+  { size: "48", use: "Жижиг бөгж", note: "Өдөр тутмын нимгэн загварт түгээмэл" },
+  { size: "50", use: "Стандарт жижиг", note: "Эмэгтэй бөгжинд түгээмэл" },
+  { size: "52", use: "Стандарт", note: "Хамгийн түгээмэл бөгжний хэмжээ" },
+  { size: "54", use: "Стандарт том", note: "Чулуу, өргөн цагирагт ашиглагдана" },
+  { size: "56", use: "Том", note: "Зузаан загварт илүү тохиромжтой" },
+  { size: "58", use: "Илүү том", note: "Эрэгтэй бөгжинд түгээмэл" },
+  { size: "60", use: "Эрэгтэй стандарт", note: "Өдөр тутмын эрэгтэй бөгж" },
+  { size: "Чөлөөт", use: "Суналттай / тохируулгатай", note: "Бугуйвч, зүүлт, зарим ээмэгт" },
 ];
 
 export function SizeGuideModal({ open, onClose, selectedSize }: SizeGuideModalProps) {
@@ -44,9 +46,8 @@ export function SizeGuideModal({ open, onClose, selectedSize }: SizeGuideModalPr
             <thead>
               <tr className="border-b">
                 <th className="text-left py-2 pr-4 font-semibold">Хэмжээ</th>
-                <th className="text-left py-2 pr-4 font-semibold">Нас</th>
-                <th className="text-left py-2 pr-4 font-semibold">Жин</th>
-                <th className="text-left py-2 font-semibold">Өндөр</th>
+                <th className="text-left py-2 pr-4 font-semibold">Хэрэглээ</th>
+                <th className="text-left py-2 font-semibold">Тайлбар</th>
               </tr>
             </thead>
             <tbody>
@@ -56,16 +57,15 @@ export function SizeGuideModal({ open, onClose, selectedSize }: SizeGuideModalPr
                   className={`border-b last:border-0 ${selectedSize === row.size ? "bg-primary/10 font-medium" : ""}`}
                 >
                   <td className="py-2.5 pr-4">{row.size}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{row.age}</td>
-                  <td className="py-2.5 pr-4 text-muted-foreground">{row.weight}</td>
-                  <td className="py-2.5 text-muted-foreground">{row.height}</td>
+                  <td className="py-2.5 pr-4 text-muted-foreground">{row.use}</td>
+                  <td className="py-2.5 text-muted-foreground">{row.note}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="text-xs text-muted-foreground mt-4">
-          * Хэмжээ нь ойролцоо утга бөгөөд хүүхэд бүрийн биеийн хэмжээнээс хамаарч өөрчлөгдөж болно.
+          * Бөгж, бугуйвч, зүүлтийн хэмжээ үйлдвэрлэгч болон загвараас шалтгаалан бага зэрэг зөрж болно.
         </p>
       </div>
     </div>

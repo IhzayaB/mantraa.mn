@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useCartStore } from "@/store/cart";
 import { useWishlistStore } from "@/store/wishlist";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,6 @@ interface ProductDetailClientProps {
     price: string;
     compareAtPrice?: string | null;
     images: string[];
-    ageRange?: string | null;
     materialMn?: string | null;
     category?: { id: string; nameMn: string } | null;
     variants: Array<{ id: string; size?: string | null; color?: string | null; stock: number }>;
@@ -56,7 +55,6 @@ interface ProductDetailClientProps {
     compareAtPrice?: string | null;
     images: string[];
     featured?: boolean;
-    ageRange?: string | null;
     category?: { name: string; nameMn: string } | null;
     variants?: Array<{ id: string; size?: string | null; stock: number }> | null;
   }>;
@@ -71,7 +69,11 @@ export function ProductDetailClient({
   const addItem = useCartStore((s) => s.addItem);
   const toggleWishlist = useWishlistStore((s) => s.toggle);
   const isWished = useWishlistStore((s) => s.has(product.id));
-  const [wishMounted, setWishMounted] = useState(false);
+  const wishMounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   const colorOptions = Array.from(
     new Set(
@@ -89,9 +91,14 @@ export function ProductDetailClient({
     return (v.color || "").trim() === selectedColor;
   });
 
-  const [selectedVariant, setSelectedVariant] = useState(
-    product.variants?.[0] || null
-  );
+  const [selectedVariant, setSelectedVariant] = useState(() => {
+    if (!product.variants?.length) return null;
+    if (!colorOptions[0]) return product.variants[0];
+    const variantsByInitialColor = product.variants.filter(
+      (v) => (v.color || "").trim() === colorOptions[0]
+    );
+    return variantsByInitialColor.find((v) => v.stock > 0) || variantsByInitialColor[0] || product.variants[0];
+  });
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -149,27 +156,6 @@ export function ProductDetailClient({
     } catch {}
   }, [product]);
 
-  useEffect(() => {
-    setWishMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!selectedColor) return;
-    const variantsByColor = (product.variants || []).filter(
-      (v) => (v.color || "").trim() === selectedColor
-    );
-    if (variantsByColor.length === 0) return;
-
-    if (
-      !selectedVariant ||
-      (selectedVariant.color || "").trim() !== selectedColor
-    ) {
-      setSelectedVariant(
-        variantsByColor.find((v) => v.stock > 0) || variantsByColor[0]
-      );
-      setQuantity(1);
-    }
-  }, [selectedColor, product.variants, selectedVariant]);
 
   const handleVariantChange = (variant: typeof selectedVariant) => {
     setSelectedVariant(variant);
@@ -343,7 +329,16 @@ export function ProductDetailClient({
                     <button
                       key={color}
                       type="button"
-                      onClick={() => setSelectedColor(color)}
+                      onClick={() => {
+                        setSelectedColor(color);
+                        const variantsByColor = (product.variants || []).filter(
+                          (v) => (v.color || "").trim() === color
+                        );
+                        setSelectedVariant(
+                          variantsByColor.find((v) => v.stock > 0) || variantsByColor[0] || null
+                        );
+                        setQuantity(1);
+                      }}
                       disabled={!anyInStock}
                       className={`px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-lg border text-sm font-medium transition-colors min-w-[44px] min-h-[44px] ${
                         selectedColor === color
@@ -469,14 +464,6 @@ export function ProductDetailClient({
               <p className="text-muted-foreground">{material}</p>
             </div>
           )}
-
-          {/* Age range */}
-          {product.ageRange && (
-            <div className="mb-6">
-              <h3 className="font-semibold mb-2">{t("ageRange")}</h3>
-              <p className="text-muted-foreground">{product.ageRange}</p>
-            </div>
-          )}
         </div>
       </div>
 
@@ -552,20 +539,21 @@ export function ProductDetailClient({
 
 // Recently Viewed Products component
 function RecentlyViewed({ currentProductId }: { currentProductId: string }) {
-  const [items, setItems] = useState<Array<{
+  const [items] = useState<Array<{
     id: string;
     slug: string;
     nameMn: string;
     price: string;
     image?: string;
-  }>>([]);
-
-  useEffect(() => {
+  }>>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const stored = JSON.parse(localStorage.getItem("munsel-recently-viewed") || "[]");
-      setItems(stored.filter((s: { id: string }) => s.id !== currentProductId).slice(0, 6));
-    } catch {}
-  }, [currentProductId]);
+      return stored.filter((s: { id: string }) => s.id !== currentProductId).slice(0, 6);
+    } catch {
+      return [];
+    }
+  });
 
   if (items.length === 0) return null;
 

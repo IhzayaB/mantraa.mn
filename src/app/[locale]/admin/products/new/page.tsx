@@ -25,8 +25,20 @@ import { useRouter } from "@/i18n/routing";
 import Image from "next/image";
 
 const SIZES = [
-  "", "NB", "0-3M", "3-6M", "6-9M", "9-12M",
-  "12-18M", "18-24M", "2T", "3T", "4T",
+  "",
+  "45",
+  "48",
+  "50",
+  "52",
+  "54",
+  "56",
+  "58",
+  "60",
+  "62",
+  "Чөлөөт",
+  "S",
+  "M",
+  "L",
 ];
 
 const PRESET_COLORS = [
@@ -68,7 +80,6 @@ export default function NewProductPage() {
     compareAtPrice: "",
     material: "",
     materialMn: "",
-    ageRange: "",
     featured: false,
     categoryId: "",
     isOnline: true,
@@ -406,30 +417,20 @@ export default function NewProductPage() {
           </CardContent>
         </Card>
 
-        {/* Details */}
+        {/* Extra details */}
         <Card>
           <CardHeader>
-            <CardTitle>Дэлгэрэнгүй</CardTitle>
+            <CardTitle>Нэмэлт мэдээлэл</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>Материал</Label>
+              <Label>Материал / сорьц</Label>
               <Input
                 value={form.materialMn}
                 onChange={(e) =>
                   setForm({ ...form, materialMn: e.target.value, material: e.target.value })
                 }
-                placeholder="100% Органик хөвөн"
-              />
-            </div>
-            <div>
-              <Label>Насны ангилал</Label>
-              <Input
-                value={form.ageRange}
-                onChange={(e) =>
-                  setForm({ ...form, ageRange: e.target.value })
-                }
-                placeholder="0-12 months"
+                placeholder="Жишээ: 14к алт, Мөнгө 925, Улаан шүр"
               />
             </div>
             <div>
@@ -550,10 +551,10 @@ export default function NewProductPage() {
         {/* Variants */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Хэмжээний сонголт</CardTitle>
+            <CardTitle>Хувилбарууд</CardTitle>
             <Button type="button" variant="outline" size="sm" onClick={addVariant}>
               <Plus className="h-4 w-4 mr-1" />
-              Хэмжээ нэмэх
+              Хувилбар нэмэх
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">

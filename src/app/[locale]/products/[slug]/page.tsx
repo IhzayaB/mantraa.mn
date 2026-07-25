@@ -51,7 +51,7 @@ export async function generateMetadata({
     twitter: {
       card: "summary_large_image",
       title: name,
-      description: desc || `${name} - нярайн хувцас`,
+      description: desc || `${name} - алт, гоёл чимэглэл`,
       images: [`${baseUrl}/api/og/product?slug=${encodeURIComponent(slug)}`],
     },
   };
@@ -96,7 +96,6 @@ export default async function ProductDetailPage({
       price: true,
       compareAtPrice: true,
       images: true,
-      ageRange: true,
       materialMn: true,
       categoryId: true,
       active: true,
@@ -126,7 +125,6 @@ export default async function ProductDetailPage({
           compareAtPrice: true,
           images: true,
           featured: true,
-          ageRange: true,
           active: true,
         },
         with: {
@@ -203,7 +201,6 @@ export default async function ProductDetailPage({
           price: product.price,
           compareAtPrice: product.compareAtPrice,
           images: product.images || [],
-          ageRange: product.ageRange,
           materialMn: product.materialMn,
           category: product.category
             ? {
@@ -229,7 +226,6 @@ export default async function ProductDetailPage({
             compareAtPrice: p.compareAtPrice,
             images: p.images || [],
             featured: Boolean(p.featured),
-            ageRange: p.ageRange,
             category: p.category
               ? {
                   name: p.category.name,

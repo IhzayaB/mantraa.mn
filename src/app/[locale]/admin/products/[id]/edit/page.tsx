@@ -26,8 +26,20 @@ import { useRouter } from "@/i18n/routing";
 import Image from "next/image";
 
 const SIZES = [
-  "", "NB", "0-3M", "3-6M", "6-9M", "9-12M",
-  "12-18M", "18-24M", "2T", "3T", "4T",
+  "",
+  "45",
+  "48",
+  "50",
+  "52",
+  "54",
+  "56",
+  "58",
+  "60",
+  "62",
+  "Чөлөөт",
+  "S",
+  "M",
+  "L",
 ];
 
 const PRESET_COLORS = [
@@ -73,7 +85,6 @@ export default function EditProductPage() {
     compareAtPrice: "",
     material: "",
     materialMn: "",
-    ageRange: "",
     featured: false,
     active: true,
     categoryId: "",
@@ -123,7 +134,6 @@ export default function EditProductPage() {
           compareAtPrice: product.compareAtPrice || "",
           material: product.material || "",
           materialMn: product.materialMn || "",
-          ageRange: product.ageRange || "",
           featured: product.featured || false,
           active: product.active !== false,
           categoryId: product.categoryId || "",
@@ -397,17 +407,17 @@ export default function EditProductPage() {
           </CardContent>
         </Card>
 
-        {/* Details */}
+        {/* Extra details */}
         <Card>
-          <CardHeader><CardTitle>Дэлгэрэнгүй</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Нэмэлт мэдээлэл</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>Материал</Label>
-              <Input value={form.materialMn} onChange={(e) => setForm({ ...form, materialMn: e.target.value, material: e.target.value })} />
-            </div>
-            <div>
-              <Label>Насны ангилал</Label>
-              <Input value={form.ageRange} onChange={(e) => setForm({ ...form, ageRange: e.target.value })} />
+              <Label>Материал / сорьц</Label>
+              <Input
+                value={form.materialMn}
+                onChange={(e) => setForm({ ...form, materialMn: e.target.value, material: e.target.value })}
+                placeholder="Жишээ: 14к алт, Мөнгө 925, Улаан шүр"
+              />
             </div>
             <div>
               <Label>Нөөцийн төрөл</Label>
@@ -509,9 +519,9 @@ export default function EditProductPage() {
         {/* Variants */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Хэмжээний сонголт</CardTitle>
+            <CardTitle>Хувилбарууд</CardTitle>
             <Button type="button" variant="outline" size="sm" onClick={addVariant}>
-              <Plus className="h-4 w-4 mr-1" /> Хэмжээ нэмэх
+              <Plus className="h-4 w-4 mr-1" /> Хувилбар нэмэх
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
