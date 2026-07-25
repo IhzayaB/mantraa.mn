@@ -19,6 +19,12 @@ function toNonNegativeDecimalString(value: unknown, fallback = "0"): string {
   return Math.max(0, value).toFixed(3);
 }
 
+function normalizeSku(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toUpperCase();
+  return normalized.length > 0 ? normalized : null;
+}
+
 // GET single product (admin only)
 export async function GET(
   _req: NextRequest,
@@ -69,6 +75,26 @@ export async function PUT(
           .filter((c) => c.length > 0)
       )
     );
+
+    const normalizedSkus = new Set<string>();
+    for (const variant of Array.isArray(variants) ? variants : []) {
+      const sku = normalizeSku(variant?.sku);
+      if (!sku) continue;
+      if (normalizedSkus.has(sku)) {
+        return NextResponse.json({ error: `SKU давхцаж байна: ${sku}` }, { status: 409 });
+      }
+      normalizedSkus.add(sku);
+
+      const existingSku = await db.query.productVariants.findFirst({
+        where:
+          typeof variant?.id === "string" && variant.id.length > 0
+            ? and(eq(productVariants.sku, sku), ne(productVariants.id, variant.id))
+            : eq(productVariants.sku, sku),
+      });
+      if (existingSku) {
+        return NextResponse.json({ error: `SKU аль хэдийн ашиглагдаж байна: ${sku}` }, { status: 409 });
+      }
+    }
 
     const resolvedHasColorCategory =
       hasColorCategory === true || normalizedColorOptions.length > 0;
@@ -229,7 +255,7 @@ export async function PUT(
               typeof v.purityLabel === "string" && v.purityLabel.trim().length > 0
                 ? v.purityLabel.trim()
                 : null,
-            sku: v.sku || null,
+            sku: normalizeSku(v.sku),
           }).where(eq(productVariants.id, v.id));
         } else {
           // Insert new variant
@@ -250,7 +276,7 @@ export async function PUT(
               typeof v.purityLabel === "string" && v.purityLabel.trim().length > 0
                 ? v.purityLabel.trim()
                 : null,
-            sku: v.sku || null,
+            sku: normalizeSku(v.sku),
           });
         }
       }

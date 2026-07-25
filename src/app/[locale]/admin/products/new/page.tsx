@@ -119,6 +119,22 @@ export default function NewProductPage() {
 
   const [newColor, setNewColor] = useState("");
 
+  const normalizeSku = (value: string) => value.trim().toUpperCase();
+
+  const validateVariantSkus = () => {
+    const seen = new Set<string>();
+    for (const [index, variant] of variants.entries()) {
+      const sku = normalizeSku(variant.sku || "");
+      if (!sku) continue;
+      if (seen.has(sku)) {
+        toast.error(`SKU давхцаж байна: ${sku} (${index + 1}-р хувилбар)`);
+        return false;
+      }
+      seen.add(sku);
+    }
+    return true;
+  };
+
   useEffect(() => {
     const loadCategories = async () => {
       try {
@@ -267,6 +283,12 @@ export default function NewProductPage() {
       setLoading(false);
       return;
     }
+
+    if (!validateVariantSkus()) {
+      setLoading(false);
+      return;
+    }
+
     try {
       const payloadVariants = variants.map((v) => ({
         ...v,
@@ -278,6 +300,7 @@ export default function NewProductPage() {
           String(v.purityValue || "").trim().length > 0
             ? Math.max(0, Math.floor(Number(v.purityValue) || 0))
             : undefined,
+        sku: normalizeSku(v.sku || ""),
       }));
 
       const res = await fetch("/api/admin/products", {
@@ -627,7 +650,7 @@ export default function NewProductPage() {
             {variants.map((variant, i) => (
               <div
                 key={i}
-                className="grid grid-cols-2 md:grid-cols-8 gap-3 p-3 bg-secondary/50 rounded-lg relative"
+                className="grid grid-cols-2 md:grid-cols-10 gap-3 p-3 bg-secondary/50 rounded-lg relative"
               >
                 <div>
                   <Label className="text-xs">Хэмжээ</Label>
@@ -679,6 +702,15 @@ export default function NewProductPage() {
                     />
                   )}
                 </div>
+                <div className="md:col-span-2">
+                  <Label className="text-xs">SKU / Баркод</Label>
+                  <Input
+                    value={variant.sku}
+                    onChange={(e) => updateVariant(i, "sku", e.target.value.toUpperCase())}
+                    placeholder="MNS-RING-585-16"
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">Сканнер, POS, шошгонд ашиглах дотоод код.</p>
+                </div>
                 <div>
                   <Label className="text-xs">Онлайн нөөц (вэб)</Label>
                   <Input
@@ -710,7 +742,7 @@ export default function NewProductPage() {
                     }
                   />
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-3">
                   <Label className="text-xs">Сорьц</Label>
                   <Select
                     value={purityKey(variant)}

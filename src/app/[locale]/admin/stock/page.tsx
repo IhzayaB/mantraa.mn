@@ -245,6 +245,9 @@ export default function AdminStockPage() {
             </Button>
           </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Вэбийн нөөц нь сайтаар зарагдах үлдэгдэл, дэлгүүрийн нөөц нь салон дээрх үлдэгдэл. Захиалгад авсан тоо нь зөвхөн вэбийн нөөцөөс хасагдана.
+        </p>
 
         {canWrite && (
           <Card className="border-dashed">
@@ -351,7 +354,12 @@ export default function AdminStockPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-medium truncate">{label}</span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium truncate">{label}</div>
+                            {v.sku && (
+                              <div className="text-[10px] text-muted-foreground truncate">SKU: {v.sku}</div>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1">
                             {isLow && !changed && (
                               <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Бага</Badge>
@@ -371,7 +379,7 @@ export default function AdminStockPage() {
 
                         <div className="grid grid-cols-2 gap-1.5">
                           <div>
-                            <label className="text-[11px] text-muted-foreground block mb-1">Онлайн</label>
+                            <label className="text-[11px] text-muted-foreground block mb-1">Вэбийн нөөц</label>
                             <Input
                               type="number"
                               min={0}
@@ -382,7 +390,7 @@ export default function AdminStockPage() {
                             />
                           </div>
                           <div>
-                            <label className="text-[11px] text-muted-foreground block mb-1">Оффлайн</label>
+                            <label className="text-[11px] text-muted-foreground block mb-1">Дэлгүүрийн нөөц</label>
                             <Input
                               type="number"
                               min={0}

@@ -113,6 +113,22 @@ export default function EditProductPage() {
 
   const [newColor, setNewColor] = useState("");
 
+  const normalizeSku = (value: string) => value.trim().toUpperCase();
+
+  const validateVariantSkus = () => {
+    const seen = new Set<string>();
+    for (const [index, variant] of variants.entries()) {
+      const sku = normalizeSku(variant.sku || "");
+      if (!sku) continue;
+      if (seen.has(sku)) {
+        toast.error(`SKU давхцаж байна: ${sku} (${index + 1}-р хувилбар)`);
+        return false;
+      }
+      seen.add(sku);
+    }
+    return true;
+  };
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -303,6 +319,12 @@ export default function EditProductPage() {
       setLoading(false);
       return;
     }
+
+    if (!validateVariantSkus()) {
+      setLoading(false);
+      return;
+    }
+
     try {
       const payloadVariants = variants.map((v) => ({
         ...v,
@@ -314,6 +336,7 @@ export default function EditProductPage() {
           String(v.purityValue || "").trim().length > 0
             ? Math.max(0, Math.floor(Number(v.purityValue) || 0))
             : undefined,
+        sku: normalizeSku(v.sku || ""),
       }));
 
       const res = await fetch(`/api/admin/products/${productId}`, {
@@ -589,7 +612,7 @@ export default function EditProductPage() {
               Хэмжээ, өнгө бүрт тусдаа мөр нэмнэ. <b>Онлайн нөөц</b> — вэбээр зарагдах тоо. <b>Дэлгүүрийн нөөц</b> — дэлгүүрт байгаа тоо.
             </p>
             {variants.map((variant, i) => (
-              <div key={i} className="grid grid-cols-2 md:grid-cols-8 gap-3 p-3 bg-secondary/50 rounded-lg">
+              <div key={i} className="grid grid-cols-2 md:grid-cols-10 gap-3 p-3 bg-secondary/50 rounded-lg">
                 <div>
                   <Label className="text-xs">Хэмжээ</Label>
                   <Select value={variant.size || "__none__"} onValueChange={(v) => updateVariant(i, "size", v === "__none__" ? "" : (v ?? ""))}>
@@ -624,6 +647,15 @@ export default function EditProductPage() {
                     <Input value={variant.colorMn} onChange={(e) => { updateVariant(i, "colorMn", e.target.value); updateVariant(i, "color", e.target.value); }} />
                   )}
                 </div>
+                <div className="md:col-span-2">
+                  <Label className="text-xs">SKU / Баркод</Label>
+                  <Input
+                    value={variant.sku}
+                    onChange={(e) => updateVariant(i, "sku", e.target.value.toUpperCase())}
+                    placeholder="MNS-RING-585-16"
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">Сканнер, POS, шошгонд ашиглах дотоод код.</p>
+                </div>
                 <div>
                   <Label className="text-xs">Онлайн нөөц (вэб)</Label>
                   <Input type="number" value={variant.onlineStock} onChange={(e) => updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)} />
@@ -636,7 +668,7 @@ export default function EditProductPage() {
                   <Label className="text-xs">Жин (гр){form.trackByWeight ? " *" : ""}</Label>
                   <Input type="number" step="0.001" value={variant.totalWeightGrams} onChange={(e) => updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)} />
                 </div>
-                <div className="md:col-span-2">
+                <div className="md:col-span-3">
                   <Label className="text-xs">Сорьц</Label>
                   <Select
                     value={purityKey(variant)}
