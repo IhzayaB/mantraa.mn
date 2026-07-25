@@ -45,7 +45,7 @@ interface Category {
 
 const PAGE_SIZE = 15;
 
-export function ProductsClient({ products, categories }: { products: Product[]; categories: Category[] }) {
+export function ProductsClient({ products, categories, canManageProducts, canDeleteProducts }: { products: Product[]; categories: Category[]; canManageProducts: boolean; canDeleteProducts: boolean }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -100,9 +100,11 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
         <h1 className="text-lg sm:text-2xl font-bold">Бүтээгдэхүүн ({filtered.length})</h1>
-        <Button render={<Link href="/admin/products/new" />} className="shrink-0 self-end sm:self-auto">
-          <Plus className="mr-1 sm:mr-2 h-4 w-4" /> Нэмэх
-        </Button>
+        {canManageProducts ? (
+          <Button render={<Link href="/admin/products/new" />} className="shrink-0 self-end sm:self-auto">
+            <Plus className="mr-1 sm:mr-2 h-4 w-4" /> Нэмэх
+          </Button>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2 flex-wrap mb-4">
@@ -221,10 +223,12 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <Button variant="ghost" size="icon" render={<Link href={`/admin/products/${product.id}/edit`} />}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <DeleteProductButton productId={product.id} productName={product.name} />
+                          {canManageProducts ? (
+                            <Button variant="ghost" size="icon" render={<Link href={`/admin/products/${product.id}/edit`} />}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          ) : null}
+                          {canDeleteProducts ? <DeleteProductButton productId={product.id} productName={product.name} /> : null}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -279,10 +283,12 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button variant="ghost" size="icon" className="h-9 w-9" render={<Link href={`/admin/products/${product.id}/edit`} />}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <DeleteProductButton productId={product.id} productName={product.name} />
+                      {canManageProducts ? (
+                        <Button variant="ghost" size="icon" className="h-9 w-9" render={<Link href={`/admin/products/${product.id}/edit`} />}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      {canDeleteProducts ? <DeleteProductButton productId={product.id} productName={product.name} /> : null}
                     </div>
                   </div>
                 </CardContent>

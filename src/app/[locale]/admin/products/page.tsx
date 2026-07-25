@@ -2,8 +2,19 @@ import { db } from "@/lib/db";
 import { products, categories } from "@/lib/db/schema";
 import { desc } from "drizzle-orm";
 import { ProductsClient } from "./products-client";
+import { auth } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
+import { redirect } from "next/navigation";
 
 export default async function AdminProductsPage() {
+  const session = await auth();
+  if (!hasAdminPermission(session, "products.read")) {
+    redirect("/admin");
+  }
+
+  const canManageProducts = hasAdminPermission(session, "products.write");
+  const canDeleteProducts = hasAdminPermission(session, "products.delete");
+
   const [allProducts, allCategories] = await Promise.all([
     db.query.products.findMany({
       columns: {
@@ -78,6 +89,8 @@ export default async function AdminProductsPage() {
     <ProductsClient
       products={serializedProducts}
       categories={allCategories}
+      canManageProducts={canManageProducts}
+      canDeleteProducts={canDeleteProducts}
     />
   );
 }

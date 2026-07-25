@@ -4,6 +4,7 @@ import { inventoryMovements, productVariants } from "@/lib/db/schema";
 import { inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 type StockUpdateInput = {
   id?: string;
@@ -64,7 +65,7 @@ function toDecimalNumber(value: unknown): number | undefined {
 export async function PATCH(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || session.user?.role !== "admin") {
+    if (!hasAdminPermission(session, "stock.write")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

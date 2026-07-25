@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Save, Search, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useSession } from "next-auth/react";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 interface Variant {
   id: string;
@@ -24,6 +26,10 @@ interface Product {
 }
 
 export default function AdminStockPage() {
+  const { data: session, status } = useSession();
+  const canRead = hasAdminPermission(session ?? null, "stock.read");
+  const canWrite = hasAdminPermission(session ?? null, "stock.write");
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,6 +38,13 @@ export default function AdminStockPage() {
   const [changes, setChanges] = useState<Record<string, number>>({});
 
   useEffect(() => {
+    if (status === "loading") return;
+
+    if (!canRead) {
+      setLoading(false);
+      return;
+    }
+
     fetch("/api/admin/products")
       .then((r) => r.json())
       .then((data) => {
@@ -39,7 +52,7 @@ export default function AdminStockPage() {
       })
       .catch(() => toast.error("Ачаалахад алдаа гарлаа"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [canRead, status]);
 
   const lowStockCount = useMemo(() => {
     let count = 0;
@@ -78,6 +91,11 @@ export default function AdminStockPage() {
   const getStock = (v: Variant) => changes[v.id] ?? v.stock;
 
   const handleSave = async () => {
+    if (!canWrite) {
+      toast.error("Танд нөөц засах эрх алга байна");
+      return;
+    }
+
     const updates = Object.entries(changes).map(([id, stock]) => ({ id, stock }));
     if (updates.length === 0) { toast.info("Өөрчлөлт байхгүй"); return; }
 
@@ -110,6 +128,16 @@ export default function AdminStockPage() {
 
   if (loading) return <div className="py-16 text-center"><Loader2 className="h-8 w-8 animate-spin mx-auto" /></div>;
 
+  if (!canRead) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-muted-foreground">
+          Танд нөөц харах эрх алга байна.
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -128,9 +156,9 @@ export default function AdminStockPage() {
             <AlertTriangle className="mr-1 h-4 w-4" />
             Бага ({lowStockCount})
           </Button>
-          <Button onClick={handleSave} disabled={saving || changedCount === 0}>
+          <Button onClick={handleSave} disabled={!canWrite || saving || changedCount === 0}>
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Хадгалах {changedCount > 0 && `(${changedCount})`}
+            {canWrite ? `Хадгалах ${changedCount > 0 ? `(${changedCount})` : ""}` : "Таны эрх зөвхөн харах"}
           </Button>
         </div>
       </div>
@@ -163,6 +191,7 @@ export default function AdminStockPage() {
                           min={0}
                           value={stock}
                           onChange={(e) => updateStock(v.id, parseInt(e.target.value) || 0)}
+                          disabled={!canWrite}
                           className={`text-center h-9 ${stock === 0 ? "text-destructive" : stock <= 3 ? "text-orange-500" : ""}`}
                         />
                       </div>

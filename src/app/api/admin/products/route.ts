@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 const INVENTORY_TYPES = new Set(["gold", "jewelry", "coral", "other"]);
 
@@ -21,7 +22,7 @@ function toNonNegativeDecimalString(value: unknown, fallback = "0"): string {
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
-    if (!session || session.user?.role !== "admin") {
+    if (!hasAdminPermission(session, "products.write")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -218,7 +219,7 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   try {
     const session = await auth();
-    if (!session || session.user?.role !== "admin") {
+    if (!hasAdminPermission(session, "products.read")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const allProducts = await db.query.products.findMany({

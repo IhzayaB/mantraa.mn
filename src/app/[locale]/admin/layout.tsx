@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Link } from "@/i18n/routing";
 import { ArrowLeft } from "lucide-react";
 import { AdminNavClient } from "./admin-nav-client";
+import { canAccessAdminPanel, hasAdminPermission } from "@/lib/admin-permissions";
 
 export default async function AdminLayout({
   children,
@@ -11,22 +12,31 @@ export default async function AdminLayout({
 }) {
   const session = await auth();
 
-  if (!session || session.user?.role !== "admin") {
+  if (!canAccessAdminPanel(session)) {
     redirect("/login");
   }
 
-  const navItems = [
-    { href: "/admin", label: "Хяналт", icon: "LayoutDashboard" as const, exact: true },
-    { href: "/admin/products", label: "Бүтээгдэхүүн", icon: "Package" as const },
-    { href: "/admin/orders", label: "Захиалга", icon: "ShoppingCart" as const },
-    { href: "/admin/categories", label: "Ангилал", icon: "Tags" as const },
-    { href: "/admin/coupons", label: "Купон", icon: "Ticket" as const },
-    { href: "/admin/stock", label: "Нөөц", icon: "Warehouse" as const },
-    { href: "/admin/inventory", label: "Агуулах", icon: "Warehouse" as const },
-    { href: "/admin/customers", label: "Хэрэглэгч", icon: "Users" as const },
-    { href: "/admin/activity", label: "Бүртгэл", icon: "Activity" as const },
-    { href: "/admin/settings", label: "Тохиргоо", icon: "Settings" as const },
+  const allNavItems = [
+    { href: "/admin", label: "Хяналт", icon: "LayoutDashboard" as const, exact: true, permission: "dashboard.read" as const },
+    { href: "/admin/products", label: "Бүтээгдэхүүн", icon: "Package" as const, permission: "products.read" as const },
+    { href: "/admin/orders", label: "Захиалга", icon: "ShoppingCart" as const, permission: "orders.read" as const },
+    { href: "/admin/categories", label: "Ангилал", icon: "Tags" as const, permission: "categories.read" as const },
+    { href: "/admin/coupons", label: "Купон", icon: "Ticket" as const, permission: "coupons.read" as const },
+    { href: "/admin/stock", label: "Нөөц", icon: "Warehouse" as const, permission: "stock.read" as const },
+    { href: "/admin/inventory", label: "Агуулах", icon: "Warehouse" as const, permission: "inventory.read" as const },
+    { href: "/admin/customers", label: "Хэрэглэгч", icon: "Users" as const, permission: "customers.read" as const },
+    { href: "/admin/activity", label: "Бүртгэл", icon: "Activity" as const, permission: "activity.read" as const },
+    { href: "/admin/settings", label: "Тохиргоо", icon: "Settings" as const, permission: "settings.read" as const },
   ];
+
+  const navItems = allNavItems
+    .filter((item) => hasAdminPermission(session, item.permission))
+    .map((item) => ({
+      href: item.href,
+      label: item.label,
+      icon: item.icon,
+      exact: item.exact,
+    }));
 
   const isProduction = process.env.NEXT_PUBLIC_SITE_URL?.includes("munsel.mn");
 

@@ -5,6 +5,7 @@ import { eq, and, ne, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 
 const INVENTORY_TYPES = new Set(["gold", "jewelry", "coral", "other"]);
 
@@ -24,7 +25,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (!session || session.user?.role !== "admin") {
+  if (!hasAdminPermission(session, "products.read")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await params;
@@ -47,7 +48,7 @@ export async function PUT(
 ) {
   try {
     const session = await auth();
-    if (!session || session.user?.role !== "admin") {
+    if (!hasAdminPermission(session, "products.write")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -278,7 +279,7 @@ export async function DELETE(
 ) {
   try {
     const session = await auth();
-    if (!session || session.user?.role !== "admin") {
+    if (!hasAdminPermission(session, "products.delete")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
