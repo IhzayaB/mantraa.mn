@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
+import { sqlRows } from "@/lib/db";
 
 const COMMIT_STATUSES = new Set(["paid", "processing", "shipped", "delivered"]);
 
 type TxLike = {
-  execute: typeof sql extends never ? never : (query: ReturnType<typeof sql>) => Promise<{ rows: unknown[] }>;
+  execute: typeof sql extends never ? never : (query: ReturnType<typeof sql>) => Promise<unknown>;
 };
 
 type VariantQuantity = {
@@ -33,7 +34,7 @@ async function reserveVariant(tx: TxLike, variantId: string, quantity: number) {
       AND (online_stock - reserved_online_stock) >= ${quantity}
     RETURNING id
   `);
-  if ((result.rows?.length ?? 0) === 0) {
+  if (sqlRows(result).length === 0) {
     throw new Error("Онлайн нөөц хүрэлцэхгүй байна");
   }
 }
@@ -45,7 +46,7 @@ async function releaseVariantReservation(tx: TxLike, variantId: string, quantity
     WHERE id = ${variantId}
     RETURNING id
   `);
-  if ((result.rows?.length ?? 0) === 0) {
+  if (sqlRows(result).length === 0) {
     throw new Error("Нөөцийн хувилбар олдсонгүй");
   }
 }
@@ -62,7 +63,7 @@ async function commitVariantReservation(tx: TxLike, variantId: string, quantity:
       AND online_stock >= ${quantity}
     RETURNING id
   `);
-  if ((result.rows?.length ?? 0) === 0) {
+  if (sqlRows(result).length === 0) {
     throw new Error("Нөөц commit хийхэд алдаа гарлаа");
   }
 }
@@ -90,7 +91,7 @@ export async function getOrderVariantQuantities(
     GROUP BY variant_id
   `);
 
-  return (result.rows as Array<{ variant_id: string; quantity: number }>)
+  return sqlRows<{ variant_id: string; quantity: number }>(result)
     .filter((r) => !!r.variant_id && Number.isFinite(Number(r.quantity)))
     .map((r) => ({
       variantId: r.variant_id,

@@ -46,10 +46,10 @@ function toNonNegativeInt(value: unknown): number | undefined {
   return Math.floor(value);
 }
 
-function toNonNegativeDecimal(value: unknown): string | undefined {
+function toNonNegativeDecimal(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
   if (value < 0) return undefined;
-  return value.toFixed(3);
+  return Number(value.toFixed(3));
 }
 
 function toInt(value: unknown): number | undefined {
@@ -68,6 +68,7 @@ export async function PATCH(req: NextRequest) {
     if (!hasAdminPermission(session, "stock.write")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const createdByUserId = session?.user?.id ?? null;
 
     const { updates } = await req.json();
     if (!Array.isArray(updates) || updates.length === 0) {
@@ -267,7 +268,7 @@ export async function PATCH(req: NextRequest) {
             note: update.reasonCode
               ? `${update.reasonCode}${update.note ? `: ${update.note}` : ""}`
               : update.note,
-            createdBy: session.user?.id ?? null,
+            createdBy: createdByUserId,
           });
         }
       }
