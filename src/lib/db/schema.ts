@@ -147,6 +147,7 @@ export const products = pgTable("products", {
   description: text("description"),
   descriptionMn: text("description_mn"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  costPrice: decimal("cost_price", { precision: 10, scale: 2 }),
   compareAtPrice: decimal("compare_at_price", { precision: 10, scale: 2 }),
   categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
   images: jsonb("images").$type<string[]>().default([]),

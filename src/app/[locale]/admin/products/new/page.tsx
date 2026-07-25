@@ -42,6 +42,13 @@ const PRESET_COLORS = [
   "Хөх",
 ];
 
+const INVENTORY_TYPES = [
+  { value: "gold", label: "Алт" },
+  { value: "jewelry", label: "Гоёл" },
+  { value: "coral", label: "Шүр" },
+  { value: "other", label: "Бусад" },
+];
+
 interface Category { id: string; name: string; nameMn: string; }
 
 export default function NewProductPage() {
@@ -57,18 +64,33 @@ export default function NewProductPage() {
     description: "",
     descriptionMn: "",
     price: "",
+    costPrice: "",
     compareAtPrice: "",
     material: "",
     materialMn: "",
     ageRange: "",
     featured: false,
     categoryId: "",
+    isOnline: true,
+    inventoryType: "jewelry",
+    trackByWeight: false,
     hasColorCategory: false,
     colorOptions: [] as string[],
   });
 
   const [variants, setVariants] = useState([
-    { size: "", color: "", colorMn: "", stock: 10, sku: "" },
+    {
+      size: "",
+      color: "",
+      colorMn: "",
+      stock: 0,
+      onlineStock: 0,
+      offlineStock: 0,
+      totalWeightGrams: 0,
+      purityValue: "",
+      purityLabel: "",
+      sku: "",
+    },
   ]);
 
   const [newColor, setNewColor] = useState("");
@@ -91,7 +113,18 @@ export default function NewProductPage() {
   const addVariant = () => {
     setVariants([
       ...variants,
-      { size: "", color: "", colorMn: "", stock: 10, sku: "" },
+      {
+        size: "",
+        color: "",
+        colorMn: "",
+        stock: 0,
+        onlineStock: 0,
+        offlineStock: 0,
+        totalWeightGrams: 0,
+        purityValue: "",
+        purityLabel: "",
+        sku: "",
+      },
     ]);
   };
 
@@ -184,10 +217,22 @@ export default function NewProductPage() {
     }
 
     try {
+      const payloadVariants = variants.map((v) => ({
+        ...v,
+        stock: Math.max(0, Math.floor(Number(v.onlineStock) || 0)),
+        onlineStock: Math.max(0, Math.floor(Number(v.onlineStock) || 0)),
+        offlineStock: Math.max(0, Math.floor(Number(v.offlineStock) || 0)),
+        totalWeightGrams: Math.max(0, Number(v.totalWeightGrams) || 0),
+        purityValue:
+          String(v.purityValue || "").trim().length > 0
+            ? Math.max(0, Math.floor(Number(v.purityValue) || 0))
+            : undefined,
+      }));
+
       const res = await fetch("/api/admin/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, images, variants }),
+        body: JSON.stringify({ ...form, images, variants: payloadVariants }),
       });
 
       if (!res.ok) {
@@ -336,6 +381,17 @@ export default function NewProductPage() {
                 />
               </div>
               <div>
+                <Label>Авсан үнэ (₮)</Label>
+                <Input
+                  type="number"
+                  value={form.costPrice}
+                  onChange={(e) =>
+                    setForm({ ...form, costPrice: e.target.value })
+                  }
+                  placeholder="15000"
+                />
+              </div>
+              <div>
                 <Label>Харьцуулах үнэ (₮, заавал биш)</Label>
                 <Input
                   type="number"
@@ -376,6 +432,24 @@ export default function NewProductPage() {
                 placeholder="0-12 months"
               />
             </div>
+            <div>
+              <Label>Нөөцийн төрөл</Label>
+              <Select
+                value={form.inventoryType}
+                onValueChange={(v) => setForm({ ...form, inventoryType: v || "jewelry" })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INVENTORY_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -386,6 +460,26 @@ export default function NewProductPage() {
                 }
               />
               <Label htmlFor="featured">Онцлох бүтээгдэхүүн</Label>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="isOnline"
+                  checked={form.isOnline}
+                  onChange={(e) => setForm({ ...form, isOnline: e.target.checked })}
+                />
+                <Label htmlFor="isOnline">Онлайнаар зарах</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="trackByWeight"
+                  checked={form.trackByWeight}
+                  onChange={(e) => setForm({ ...form, trackByWeight: e.target.checked })}
+                />
+                <Label htmlFor="trackByWeight">Грамаар хянах</Label>
+              </div>
             </div>
 
             <div className="space-y-3 border rounded-lg p-3">
@@ -466,7 +560,7 @@ export default function NewProductPage() {
             {variants.map((variant, i) => (
               <div
                 key={i}
-                className="grid grid-cols-2 md:grid-cols-5 gap-3 p-3 bg-secondary/50 rounded-lg relative"
+                className="grid grid-cols-2 md:grid-cols-8 gap-3 p-3 bg-secondary/50 rounded-lg relative"
               >
                 <div>
                   <Label className="text-xs">Хэмжээ</Label>
@@ -519,13 +613,50 @@ export default function NewProductPage() {
                   )}
                 </div>
                 <div>
-                  <Label className="text-xs">Нөөц</Label>
+                  <Label className="text-xs">Онлайн нөөц</Label>
                   <Input
                     type="number"
-                    value={variant.stock}
+                    value={variant.onlineStock}
                     onChange={(e) =>
-                      updateVariant(i, "stock", parseInt(e.target.value) || 0)
+                      updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)
                     }
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Оффлайн нөөц</Label>
+                  <Input
+                    type="number"
+                    value={variant.offlineStock}
+                    onChange={(e) =>
+                      updateVariant(i, "offlineStock", parseInt(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Жин (гр)</Label>
+                  <Input
+                    type="number"
+                    step="0.001"
+                    value={variant.totalWeightGrams}
+                    onChange={(e) =>
+                      updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)
+                    }
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Сорьц</Label>
+                  <Input
+                    value={variant.purityValue}
+                    onChange={(e) => updateVariant(i, "purityValue", e.target.value)}
+                    placeholder="585"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Сорьц нэр</Label>
+                  <Input
+                    value={variant.purityLabel}
+                    onChange={(e) => updateVariant(i, "purityLabel", e.target.value)}
+                    placeholder="14K"
                   />
                 </div>
                 <div className="flex items-end">

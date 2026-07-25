@@ -55,7 +55,7 @@ export async function PUT(
     const body = await req.json();
     const {
       name, nameMn, slug, description, descriptionMn,
-      price, compareAtPrice, material, materialMn,
+      price, costPrice, compareAtPrice, material, materialMn,
       ageRange, featured, active, images, categoryId, variants,
       hasColorCategory, colorOptions,
       isOnline, inventoryType, trackByWeight,
@@ -100,6 +100,18 @@ export async function PUT(
     }
 
     if (
+      costPrice !== undefined &&
+      costPrice !== null &&
+      costPrice !== "" &&
+      (isNaN(Number(costPrice)) || Number(costPrice) < 0)
+    ) {
+      return NextResponse.json(
+        { error: "Авсан үнэ 0 буюу түүнээс их байх ёстой" },
+        { status: 400 }
+      );
+    }
+
+    if (
       inventoryType !== undefined &&
       (typeof inventoryType !== "string" || !INVENTORY_TYPES.has(inventoryType))
     ) {
@@ -117,6 +129,10 @@ export async function PUT(
     if (description !== undefined) updateData.description = description || null;
     if (descriptionMn !== undefined) updateData.descriptionMn = descriptionMn || null;
     if (price !== undefined) updateData.price = price;
+    if (costPrice !== undefined) {
+      updateData.costPrice =
+        costPrice !== null && costPrice !== "" ? costPrice : null;
+    }
     if (compareAtPrice !== undefined) updateData.compareAtPrice = compareAtPrice || null;
     if (material !== undefined) updateData.material = material || null;
     if (materialMn !== undefined) updateData.materialMn = materialMn || null;

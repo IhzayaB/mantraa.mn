@@ -26,11 +26,14 @@ interface Product {
   name: string;
   nameMn: string;
   price: string;
+  costPrice?: string | null;
   active: boolean;
+  isOnline?: boolean;
+  inventoryType?: string;
   images?: string[] | null;
   createdAt?: string;
   category?: { nameMn: string } | null;
-  variants?: { id: string; stock?: number }[] | null;
+  variants?: { id: string; stock?: number; onlineStock?: number; offlineStock?: number; totalWeightGrams?: string }[] | null;
   hasColorCategory?: boolean;
   colorOptions?: string[];
 }
@@ -84,8 +87,14 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const totalStock = (variants?: { stock?: number }[] | null) =>
+  const totalStock = (variants?: { stock?: number; onlineStock?: number; offlineStock?: number }[] | null) =>
     variants?.reduce((s, v) => s + (v.stock || 0), 0) ?? 0;
+
+  const onlineStock = (variants?: { onlineStock?: number }[] | null) =>
+    variants?.reduce((s, v) => s + (v.onlineStock || 0), 0) ?? 0;
+
+  const offlineStock = (variants?: { offlineStock?: number }[] | null) =>
+    variants?.reduce((s, v) => s + (v.offlineStock || 0), 0) ?? 0;
 
   return (
     <div>
@@ -151,6 +160,7 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
                 <TableHead>Нэр</TableHead>
                 <TableHead>Ангилал</TableHead>
                 <TableHead>Үнэ</TableHead>
+                <TableHead>Авсан үнэ</TableHead>
                 <TableHead>Нөөц</TableHead>
                 <TableHead>Төлөв</TableHead>
                 <TableHead>Үйлдэл</TableHead>
@@ -159,13 +169,15 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
             <TableBody>
               {paginated.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     {search || categoryFilter !== "all" ? "Хайлтын илэрц олдсонгүй" : "Бүтээгдэхүүн байхгүй. Эхний бүтээгдэхүүнээ нэмнэ үү!"}
                   </TableCell>
                 </TableRow>
               ) : (
                 paginated.map((product) => {
                   const stock = totalStock(product.variants);
+                  const stockOnline = onlineStock(product.variants);
+                  const stockOffline = offlineStock(product.variants);
                   return (
                     <TableRow key={product.id} className={!product.active ? "opacity-50" : ""}>
                       <TableCell className="pr-0">
@@ -183,16 +195,29 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
                         {product.hasColorCategory && <p className="text-xs text-muted-foreground">Өнгө: {product.colorOptions?.join(", ") || "—"}</p>}
                       </TableCell>
                       <TableCell>{product.category?.nameMn || "—"}</TableCell>
-                      <TableCell>{formatPrice(product.price)}</TableCell>
+                      <TableCell>
+                        <div className="font-medium">{formatPrice(product.price)}</div>
+                      </TableCell>
+                      <TableCell>
+                        {product.costPrice ? formatPrice(product.costPrice) : "—"}
+                      </TableCell>
                       <TableCell>
                         <span className={stock === 0 ? "text-destructive font-medium" : stock <= 5 ? "text-orange-500 font-medium" : ""}>
                           {stock}
                         </span>
+                        <div className="text-[11px] text-muted-foreground mt-0.5">
+                          Онлайн: {stockOnline} • Оффлайн: {stockOffline}
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={product.active ? "default" : "secondary"}>
-                          {product.active ? "Идэвхтэй" : "Идэвхгүй"}
-                        </Badge>
+                        <div className="flex gap-1.5 flex-wrap">
+                          <Badge variant={product.active ? "default" : "secondary"}>
+                            {product.active ? "Идэвхтэй" : "Идэвхгүй"}
+                          </Badge>
+                          <Badge variant={product.isOnline ? "outline" : "secondary"}>
+                            {product.isOnline ? "Онлайн" : "Оффлайн"}
+                          </Badge>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -222,6 +247,8 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
         ) : (
           paginated.map((product) => {
             const stock = totalStock(product.variants);
+            const stockOnline = onlineStock(product.variants);
+            const stockOffline = offlineStock(product.variants);
             return (
               <Card key={product.id} className={!product.active ? "opacity-50" : ""}>
                 <CardContent className="p-3">
@@ -235,14 +262,19 @@ export function ProductsClient({ products, categories }: { products: Product[]; 
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-sm truncate">{product.nameMn}</p>
-                      <p className="text-xs text-muted-foreground">{product.category?.nameMn || "—"} • Нөөц: {stock}</p>
+                      <p className="text-xs text-muted-foreground">{product.category?.nameMn || "—"} • Нийт нөөц: {stock}</p>
+                      <p className="text-xs text-muted-foreground">Онлайн: {stockOnline} • Оффлайн: {stockOffline}</p>
                       {product.hasColorCategory && (
                         <p className="text-xs text-muted-foreground truncate">Өнгө: {product.colorOptions?.join(", ") || "—"}</p>
                       )}
                       <div className="flex items-center gap-2 mt-1">
                         <span className="font-bold text-sm">{formatPrice(product.price)}</span>
+                        <span className="text-[11px] text-muted-foreground">Авсан: {product.costPrice ? formatPrice(product.costPrice) : "—"}</span>
                         <Badge variant={product.active ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
                           {product.active ? "Идэвхтэй" : "Идэвхгүй"}
+                        </Badge>
+                        <Badge variant={product.isOnline ? "outline" : "secondary"} className="text-[10px] px-1.5 py-0">
+                          {product.isOnline ? "Онлайн" : "Оффлайн"}
                         </Badge>
                       </div>
                     </div>

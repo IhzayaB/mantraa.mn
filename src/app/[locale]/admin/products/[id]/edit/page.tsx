@@ -43,6 +43,13 @@ const PRESET_COLORS = [
   "Хөх",
 ];
 
+const INVENTORY_TYPES = [
+  { value: "gold", label: "Алт" },
+  { value: "jewelry", label: "Гоёл" },
+  { value: "coral", label: "Шүр" },
+  { value: "other", label: "Бусад" },
+];
+
 interface Category { id: string; name: string; nameMn: string; }
 
 export default function EditProductPage() {
@@ -62,6 +69,7 @@ export default function EditProductPage() {
     description: "",
     descriptionMn: "",
     price: "",
+    costPrice: "",
     compareAtPrice: "",
     material: "",
     materialMn: "",
@@ -69,12 +77,15 @@ export default function EditProductPage() {
     featured: false,
     active: true,
     categoryId: "",
+    isOnline: true,
+    inventoryType: "jewelry",
+    trackByWeight: false,
     hasColorCategory: false,
     colorOptions: [] as string[],
   });
 
-  const [variants, setVariants] = useState<Array<{ id?: string; size: string; color: string; colorMn: string; stock: number; sku: string }>>([
-    { size: "", color: "", colorMn: "", stock: 10, sku: "" },
+  const [variants, setVariants] = useState<Array<{ id?: string; size: string; color: string; colorMn: string; stock: number; onlineStock: number; offlineStock: number; totalWeightGrams: number; purityValue: string; purityLabel: string; sku: string }>>([
+    { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", sku: "" },
   ]);
 
   const [newColor, setNewColor] = useState("");
@@ -108,6 +119,7 @@ export default function EditProductPage() {
           description: product.description || "",
           descriptionMn: product.descriptionMn || "",
           price: product.price,
+          costPrice: product.costPrice || "",
           compareAtPrice: product.compareAtPrice || "",
           material: product.material || "",
           materialMn: product.materialMn || "",
@@ -115,6 +127,9 @@ export default function EditProductPage() {
           featured: product.featured || false,
           active: product.active !== false,
           categoryId: product.categoryId || "",
+          isOnline: product.isOnline !== false,
+          inventoryType: product.inventoryType || "jewelry",
+          trackByWeight: Boolean(product.trackByWeight),
           hasColorCategory: Boolean(product.hasColorCategory),
           colorOptions: Array.isArray(product.colorOptions)
             ? product.colorOptions.filter((c: unknown): c is string => typeof c === "string" && c.trim().length > 0)
@@ -122,12 +137,17 @@ export default function EditProductPage() {
         });
         setImages(product.images || []);
         if (product.variants?.length) {
-          const mappedVariants = product.variants.map((v: { id: string; size: string; color?: string; colorMn?: string; stock: number; sku?: string }) => ({
+            const mappedVariants = product.variants.map((v: { id: string; size: string; color?: string; colorMn?: string; stock: number; onlineStock?: number; offlineStock?: number; totalWeightGrams?: string | number; purityValue?: number; purityLabel?: string; sku?: string }) => ({
               id: v.id,
               size: v.size || "",
               color: v.color || "",
               colorMn: v.colorMn || "",
-              stock: v.stock,
+              stock: Number(v.stock) || 0,
+              onlineStock: Number(v.onlineStock ?? v.stock) || 0,
+              offlineStock: Number(v.offlineStock) || 0,
+              totalWeightGrams: Number(v.totalWeightGrams) || 0,
+              purityValue: v.purityValue !== null && v.purityValue !== undefined ? String(v.purityValue) : "",
+              purityLabel: v.purityLabel || "",
               sku: v.sku || "",
             }));
           setVariants(mappedVariants);
@@ -160,7 +180,7 @@ export default function EditProductPage() {
   const addVariant = () => {
     setVariants([
       ...variants,
-      { size: "", color: "", colorMn: "", stock: 10, sku: "" },
+      { size: "", color: "", colorMn: "", stock: 0, onlineStock: 0, offlineStock: 0, totalWeightGrams: 0, purityValue: "", purityLabel: "", sku: "" },
     ]);
   };
 
@@ -235,10 +255,22 @@ export default function EditProductPage() {
     }
 
     try {
+      const payloadVariants = variants.map((v) => ({
+        ...v,
+        stock: Math.max(0, Math.floor(Number(v.onlineStock) || 0)),
+        onlineStock: Math.max(0, Math.floor(Number(v.onlineStock) || 0)),
+        offlineStock: Math.max(0, Math.floor(Number(v.offlineStock) || 0)),
+        totalWeightGrams: Math.max(0, Number(v.totalWeightGrams) || 0),
+        purityValue:
+          String(v.purityValue || "").trim().length > 0
+            ? Math.max(0, Math.floor(Number(v.purityValue) || 0))
+            : undefined,
+      }));
+
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, images, variants }),
+        body: JSON.stringify({ ...form, images, variants: payloadVariants }),
       });
 
       if (!res.ok) {
@@ -354,6 +386,10 @@ export default function EditProductPage() {
                 <Input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
               </div>
               <div>
+                <Label>Авсан үнэ (₮)</Label>
+                <Input type="number" value={form.costPrice} onChange={(e) => setForm({ ...form, costPrice: e.target.value })} />
+              </div>
+              <div>
                 <Label>Харьцуулах үнэ (₮)</Label>
                 <Input type="number" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} />
               </div>
@@ -373,6 +409,19 @@ export default function EditProductPage() {
               <Label>Насны ангилал</Label>
               <Input value={form.ageRange} onChange={(e) => setForm({ ...form, ageRange: e.target.value })} />
             </div>
+            <div>
+              <Label>Нөөцийн төрөл</Label>
+              <Select value={form.inventoryType} onValueChange={(v) => setForm({ ...form, inventoryType: v || "jewelry" })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INVENTORY_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-2">
                 <input type="checkbox" id="featured" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} />
@@ -381,6 +430,14 @@ export default function EditProductPage() {
               <div className="flex items-center gap-2">
                 <input type="checkbox" id="active" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
                 <Label htmlFor="active">Идэвхтэй</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="isOnline" checked={form.isOnline} onChange={(e) => setForm({ ...form, isOnline: e.target.checked })} />
+                <Label htmlFor="isOnline">Онлайнаар зарах</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="trackByWeight" checked={form.trackByWeight} onChange={(e) => setForm({ ...form, trackByWeight: e.target.checked })} />
+                <Label htmlFor="trackByWeight">Грамаар хянах</Label>
               </div>
             </div>
 
@@ -459,7 +516,7 @@ export default function EditProductPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {variants.map((variant, i) => (
-              <div key={i} className="grid grid-cols-2 md:grid-cols-5 gap-3 p-3 bg-secondary/50 rounded-lg">
+              <div key={i} className="grid grid-cols-2 md:grid-cols-8 gap-3 p-3 bg-secondary/50 rounded-lg">
                 <div>
                   <Label className="text-xs">Хэмжээ</Label>
                   <Select value={variant.size || "__none__"} onValueChange={(v) => updateVariant(i, "size", v === "__none__" ? "" : (v ?? ""))}>
@@ -495,8 +552,24 @@ export default function EditProductPage() {
                   )}
                 </div>
                 <div>
-                  <Label className="text-xs">Нөөц</Label>
-                  <Input type="number" value={variant.stock} onChange={(e) => updateVariant(i, "stock", parseInt(e.target.value) || 0)} />
+                  <Label className="text-xs">Онлайн нөөц</Label>
+                  <Input type="number" value={variant.onlineStock} onChange={(e) => updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Оффлайн нөөц</Label>
+                  <Input type="number" value={variant.offlineStock} onChange={(e) => updateVariant(i, "offlineStock", parseInt(e.target.value) || 0)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Жин (гр)</Label>
+                  <Input type="number" step="0.001" value={variant.totalWeightGrams} onChange={(e) => updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Сорьц</Label>
+                  <Input value={variant.purityValue} onChange={(e) => updateVariant(i, "purityValue", e.target.value)} placeholder="585" />
+                </div>
+                <div>
+                  <Label className="text-xs">Сорьц нэр</Label>
+                  <Input value={variant.purityLabel} onChange={(e) => updateVariant(i, "purityLabel", e.target.value)} placeholder="14K" />
                 </div>
                 <div className="flex items-end">
                   {variants.length > 1 && (

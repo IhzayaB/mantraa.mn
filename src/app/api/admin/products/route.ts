@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       description,
       descriptionMn,
       price,
+      costPrice,
       compareAtPrice,
       material,
       materialMn,
@@ -83,6 +84,18 @@ export async function POST(req: NextRequest) {
     }
 
     if (
+      costPrice !== undefined &&
+      costPrice !== null &&
+      costPrice !== "" &&
+      (isNaN(Number(costPrice)) || Number(costPrice) < 0)
+    ) {
+      return NextResponse.json(
+        { error: "Авсан үнэ 0 буюу түүнээс их байх ёстой" },
+        { status: 400 }
+      );
+    }
+
+    if (
       inventoryType !== undefined &&
       (typeof inventoryType !== "string" || !INVENTORY_TYPES.has(inventoryType))
     ) {
@@ -113,6 +126,10 @@ export async function POST(req: NextRequest) {
         description: description || null,
         descriptionMn: descriptionMn || null,
         price,
+        costPrice:
+          costPrice !== undefined && costPrice !== null && costPrice !== ""
+            ? costPrice
+            : null,
         compareAtPrice: compareAtPrice || null,
         material: material || null,
         materialMn: materialMn || null,
