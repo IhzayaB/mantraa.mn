@@ -57,7 +57,7 @@ export async function PUT(
     const {
       name, nameMn, slug, description, descriptionMn,
       price, costPrice, compareAtPrice, material, materialMn,
-      ageRange, featured, active, images, categoryId, variants,
+      featured, active, images, categoryId, variants,
       hasColorCategory, colorOptions,
       isOnline, inventoryType, trackByWeight,
     } = body;
@@ -137,7 +137,6 @@ export async function PUT(
     if (compareAtPrice !== undefined) updateData.compareAtPrice = compareAtPrice || null;
     if (material !== undefined) updateData.material = material || null;
     if (materialMn !== undefined) updateData.materialMn = materialMn || null;
-    if (ageRange !== undefined) updateData.ageRange = ageRange || null;
     if (featured !== undefined) updateData.featured = !!featured;
     if (active !== undefined) updateData.active = !!active;
     if (images !== undefined) updateData.images = images || [];

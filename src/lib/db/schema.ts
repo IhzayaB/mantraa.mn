@@ -153,7 +153,6 @@ export const products = pgTable("products", {
   images: jsonb("images").$type<string[]>().default([]),
   featured: boolean("featured").default(false),
   active: boolean("active").default(true),
-  ageRange: varchar("age_range", { length: 50 }),
   material: varchar("material", { length: 255 }),
   materialMn: varchar("material_mn", { length: 255 }),
   hasColorCategory: boolean("has_color_category").default(false),
