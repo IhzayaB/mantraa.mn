@@ -18,6 +18,7 @@ import {
 import { Plus, Pencil, Search, ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import Image from "next/image";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { formatPrice } from "@/lib/utils";
 import { DeleteProductButton } from "./delete-product-button";
 
@@ -204,7 +205,7 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
                         {product.costPrice ? formatPrice(product.costPrice) : "—"}
                       </TableCell>
                       <TableCell>
-                        <span className={stock === 0 ? "text-destructive font-medium" : stock <= 5 ? "text-orange-500 font-medium" : ""}>
+                        <span className={stock === 0 ? "text-destructive font-medium" : stock <= LOW_STOCK_THRESHOLD ? "text-orange-500 font-medium" : ""}>
                           {stock}
                         </span>
                         <div className="text-[11px] text-muted-foreground mt-0.5">

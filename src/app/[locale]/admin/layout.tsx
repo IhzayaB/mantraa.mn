@@ -7,6 +7,7 @@ import { canAccessAdminPanel, hasAdminPermission } from "@/lib/admin-permissions
 import { db } from "@/lib/db";
 import { productVariants, products } from "@/lib/db/schema";
 import { sql, eq } from "drizzle-orm";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 
 export default async function AdminLayout({
   children,
@@ -28,7 +29,7 @@ export default async function AdminLayout({
         .from(productVariants)
         .innerJoin(products, eq(productVariants.productId, products.id))
         .where(
-          sql`${products.active} = true AND (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= 3`
+          sql`${products.active} = true AND (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= ${LOW_STOCK_THRESHOLD}`
         );
       lowStockBadge = Number(row?.cnt ?? 0);
     } catch {

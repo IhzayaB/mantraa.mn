@@ -1,5 +1,6 @@
 import { db, sqlRows } from "@/lib/db";
 import { sql } from "drizzle-orm";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { Link } from "@/i18n/routing";
 import { auth } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
@@ -122,7 +123,7 @@ function stockState(total: number): { label: string; className: string } {
   if (total <= 0) {
     return { label: "Дууссан", className: "bg-rose-100 text-rose-700" };
   }
-  if (total <= 5) {
+  if (total <= LOW_STOCK_THRESHOLD) {
     return { label: "Бага", className: "bg-amber-100 text-amber-700" };
   }
   return { label: "Хэвийн", className: "bg-emerald-100 text-emerald-700" };
@@ -208,7 +209,7 @@ export default async function InventoryPage({
     stockFilter === "out"
       ? sql` AND (pv.online_stock + pv.offline_stock) = 0`
       : stockFilter === "low"
-      ? sql` AND (pv.online_stock + pv.offline_stock) <= 5`
+      ? sql` AND (pv.online_stock + pv.offline_stock) <= ${LOW_STOCK_THRESHOLD}`
       : sql``;
   const movementFilterSql =
     movementFilter !== "all"
@@ -354,7 +355,7 @@ export default async function InventoryPage({
     purity_label: string | null;
   }>(lowStockResult);
 
-  const criticalStock = lowStock.filter((row) => Number(row.total_stock ?? 0) <= 5).slice(0, 15);
+  const criticalStock = lowStock.filter((row) => Number(row.total_stock ?? 0) <= LOW_STOCK_THRESHOLD).slice(0, 15);
   const totalSaleValue = Number(summary?.total_sale_value ?? 0);
   const totalCostValue = Number(summary?.total_cost_value ?? 0);
   const totalMarginValue = totalSaleValue - totalCostValue;

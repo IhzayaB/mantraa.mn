@@ -10,6 +10,7 @@ import { Loader2, Save, Search, AlertTriangle, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { hasAdminPermission } from "@/lib/admin-permissions";
+import { LOW_STOCK_THRESHOLD, availableOnline } from "@/lib/inventory";
 
 const REASONS = [
   { value: "purchase", label: "Худалдан авалт" },
@@ -27,8 +28,10 @@ interface Variant {
   size: string | null;
   color?: string | null;
   colorMn?: string | null;
+  sku?: string | null;
   stock: number;
   onlineStock?: number | null;
+  reservedOnlineStock?: number | null;
   offlineStock?: number | null;
 }
 
@@ -72,13 +75,14 @@ export default function AdminStockPage() {
   const getOnline = (v: Variant) => changes[v.id]?.online ?? (v.onlineStock ?? v.stock);
   const getOffline = (v: Variant) => changes[v.id]?.offline ?? (v.offlineStock ?? 0);
   const getTotal = (v: Variant) => getOnline(v) + getOffline(v);
+  const getReserved = (v: Variant) => v.reservedOnlineStock ?? 0;
   const isChanged = (v: Variant) => changes[v.id] !== undefined;
 
   const lowStockCount = useMemo(() => {
     let count = 0;
     for (const p of products) {
       for (const v of p.variants) {
-        if (getTotal(v) <= 3) count++;
+        if (getTotal(v) <= LOW_STOCK_THRESHOLD) count++;
       }
     }
     return count;
@@ -90,12 +94,19 @@ export default function AdminStockPage() {
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter(
-        (p) => p.name.toLowerCase().includes(q) || p.nameMn.toLowerCase().includes(q)
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.nameMn.toLowerCase().includes(q) ||
+          p.variants.some((v) =>
+            [v.size, v.colorMn, v.color, v.sku]
+              .filter(Boolean)
+              .some((field) => field!.toLowerCase().includes(q))
+          )
       );
     }
     if (showLowOnly) {
       result = result.filter((p) =>
-        p.variants.some((v) => getTotal(v) <= 3)
+        p.variants.some((v) => getTotal(v) <= LOW_STOCK_THRESHOLD)
       );
     }
     return result;
@@ -128,6 +139,26 @@ export default function AdminStockPage() {
   const handleSave = async () => {
     if (!canWrite) { toast.error("Танд нөөц засах эрх алга байна"); return; }
     if (changedCount === 0) { toast.info("Өөрчлөлт байхгүй"); return; }
+
+    // Guard: online stock cannot drop below quantities already reserved for pending orders.
+    const allVariants = products.flatMap((p) =>
+      p.variants.map((v) => ({ variant: v, product: p }))
+    );
+    for (const id of Object.keys(changes)) {
+      const found = allVariants.find((x) => x.variant.id === id);
+      if (!found) continue;
+      const reserved = found.variant.reservedOnlineStock ?? 0;
+      const nextOnline = changes[id].online;
+      if (nextOnline < reserved) {
+        const label = [found.variant.size, found.variant.colorMn ?? found.variant.color]
+          .filter(Boolean)
+          .join(" / ") || "хувилбар";
+        toast.error(
+          `"${found.product.nameMn}" (${label}): онлайн нөөц ${nextOnline} нь захиалгад авсан ${reserved}-аас бага байна`
+        );
+        return;
+      }
+    }
 
     const updates = Object.entries(changes).map(([id, draft]) => ({
       id,
@@ -198,7 +229,7 @@ export default function AdminStockPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 className="pl-9 w-[200px]"
-                placeholder="Хайх..."
+                placeholder="Нэр, хэмжээ, SKU..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -296,8 +327,11 @@ export default function AdminStockPage() {
                     const online = getOnline(v);
                     const offline = getOffline(v);
                     const total = online + offline;
+                    const reserved = getReserved(v);
+                    const available = availableOnline(online, reserved);
                     const changed = isChanged(v);
-                    const isLow = total <= 3;
+                    const isLow = total <= LOW_STOCK_THRESHOLD;
+                    const belowReserved = online < reserved;
                     const label = [
                       v.size ?? null,
                       v.colorMn ?? v.color ?? null,
@@ -307,7 +341,9 @@ export default function AdminStockPage() {
                       <div
                         key={v.id}
                         className={`rounded-lg border p-3 space-y-2 ${
-                          changed
+                          belowReserved
+                            ? "border-rose-400 bg-rose-50/60"
+                            : changed
                             ? "border-primary bg-primary/5"
                             : isLow
                             ? "border-amber-300 bg-amber-50/60"
@@ -342,7 +378,7 @@ export default function AdminStockPage() {
                               value={online}
                               disabled={!canWrite}
                               onChange={(e) => updateVariant(v.id, "online", e.target.value)}
-                              className={`h-8 text-center text-sm ${online === 0 ? "text-rose-600" : online <= 3 ? "text-amber-600" : ""}`}
+                              className={`h-8 text-center text-sm ${online === 0 ? "text-rose-600" : online <= LOW_STOCK_THRESHOLD ? "text-amber-600" : ""}`}
                             />
                           </div>
                           <div>
@@ -358,11 +394,20 @@ export default function AdminStockPage() {
                           </div>
                         </div>
 
+                        {reserved > 0 && (
+                          <div className={`flex items-center justify-between text-[11px] rounded px-1.5 py-1 ${belowReserved ? "bg-rose-100 text-rose-700" : "bg-muted text-muted-foreground"}`}>
+                            <span title="Хүлээгдэж буй захиалгад авсан">Захиалгад: <span className="font-medium">{reserved}</span></span>
+                            <span title="Онлайнаар зарж болох үлдэгдэл">Боломжтой: <span className="font-medium">{available}</span></span>
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
                           <span>Нийт: <span className={`font-medium ${total === 0 ? "text-rose-600" : ""}`}>{total}</span></span>
-                          {changed && (
+                          {belowReserved ? (
+                            <span className="text-rose-600 text-[10px]">⚠ Захиалгаас бага</span>
+                          ) : changed ? (
                             <span className="text-primary text-[10px]">✎ өөрчилсөн</span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                     );

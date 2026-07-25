@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { products, orders, orderItems, users, productVariants } from "@/lib/db/schema";
 import { count, eq, sql, and, gte, isNull } from "drizzle-orm";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -60,7 +61,7 @@ export default async function AdminDashboardPage() {
       .select({
         onlineTotal: sql<number>`COALESCE(SUM(${productVariants.onlineStock}), 0)::int`,
         offlineTotal: sql<number>`COALESCE(SUM(${productVariants.offlineStock}), 0)::int`,
-        lowCount: sql<number>`COUNT(*) FILTER (WHERE (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= 3 AND ${products.active} = true)::int`,
+        lowCount: sql<number>`COUNT(*) FILTER (WHERE (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= ${LOW_STOCK_THRESHOLD} AND ${products.active} = true)::int`,
         outCount: sql<number>`COUNT(*) FILTER (WHERE (${productVariants.onlineStock} + ${productVariants.offlineStock}) = 0 AND ${products.active} = true)::int`,
         weightTotal: sql<string>`COALESCE(SUM(${productVariants.totalWeightGrams}), 0)::numeric(12,3)`,
       })
@@ -101,7 +102,7 @@ export default async function AdminDashboardPage() {
       .from(productVariants)
       .innerJoin(products, eq(productVariants.productId, products.id))
       .where(
-        sql`${products.active} = true AND (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= 3`
+        sql`${products.active} = true AND (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= ${LOW_STOCK_THRESHOLD}`
       )
       .orderBy(sql`${productVariants.onlineStock} + ${productVariants.offlineStock}`)
       .limit(10),
