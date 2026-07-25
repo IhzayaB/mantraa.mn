@@ -4,6 +4,7 @@ import { orders } from "@/lib/db/schema";
 import { eq, inArray, isNull, and } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
+import { applyOrderReservationTransition } from "@/lib/inventory-reservations";
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -32,10 +33,25 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    await db
-      .update(orders)
-      .set({ status, updatedAt: new Date() })
-      .where(eq(orders.id, orderId));
+    const runInTransaction = async <T>(
+      fn: (tx: typeof db) => Promise<T>
+    ): Promise<T> => {
+      const maybeDbWithTransaction = db as typeof db & {
+        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+      };
+      if (typeof maybeDbWithTransaction.transaction === "function") {
+        return maybeDbWithTransaction.transaction(fn);
+      }
+      return fn(db);
+    };
+
+    await runInTransaction(async (tx) => {
+      await applyOrderReservationTransition(tx, orderId, order.status, status);
+      await tx
+        .update(orders)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(orders.id, orderId));
+    });
 
     await logAudit({
       session,

@@ -6,6 +6,18 @@ import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
 
+const INVENTORY_TYPES = new Set(["gold", "jewelry", "coral", "other"]);
+
+function toNonNegativeInt(value: unknown, fallback = 0): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.floor(value));
+}
+
+function toNonNegativeDecimalString(value: unknown, fallback = "0"): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(0, value).toFixed(3);
+}
+
 // GET single product (admin only)
 export async function GET(
   _req: NextRequest,
@@ -46,6 +58,7 @@ export async function PUT(
       price, compareAtPrice, material, materialMn,
       ageRange, featured, active, images, categoryId, variants,
       hasColorCategory, colorOptions,
+      isOnline, inventoryType, trackByWeight,
     } = body;
 
     const normalizedColorOptions = Array.from(
@@ -86,6 +99,16 @@ export async function PUT(
       return NextResponse.json({ error: "Үнэ эерэг тоо байх ёстой" }, { status: 400 });
     }
 
+    if (
+      inventoryType !== undefined &&
+      (typeof inventoryType !== "string" || !INVENTORY_TYPES.has(inventoryType))
+    ) {
+      return NextResponse.json(
+        { error: "Барааны төрлийн утга буруу байна" },
+        { status: 400 }
+      );
+    }
+
     // Build update object only with provided fields
     const updateData: Record<string, unknown> = { updatedAt: new Date() };
     if (name !== undefined) updateData.name = name;
@@ -102,6 +125,9 @@ export async function PUT(
     if (active !== undefined) updateData.active = !!active;
     if (images !== undefined) updateData.images = images || [];
     if (categoryId !== undefined) updateData.categoryId = categoryId || null;
+    if (isOnline !== undefined) updateData.isOnline = !!isOnline;
+    if (inventoryType !== undefined) updateData.inventoryType = inventoryType;
+    if (trackByWeight !== undefined) updateData.trackByWeight = !!trackByWeight;
     if (hasColorCategory !== undefined || colorOptions !== undefined) {
       updateData.hasColorCategory = resolvedHasColorCategory;
       updateData.colorOptions = resolvedHasColorCategory ? normalizedColorOptions : [];
@@ -135,21 +161,58 @@ export async function PUT(
             await db.delete(productVariants).where(eq(productVariants.id, ev.id));
           } else {
             // Set stock to 0 for discontinued variants still referenced by orders
-            await db.update(productVariants).set({ stock: 0 }).where(eq(productVariants.id, ev.id));
+            await db
+              .update(productVariants)
+              .set({ stock: 0, onlineStock: 0 })
+              .where(eq(productVariants.id, ev.id));
           }
         }
       }
 
       // Upsert incoming variants
-      for (const v of variants as Array<{ id?: string; size?: string; color?: string; colorMn?: string; stock: number; sku?: string }>) {
-        const stock = typeof v.stock === "number" ? Math.max(0, Math.floor(v.stock)) : 0;
+      for (const v of variants as Array<{
+        id?: string;
+        size?: string;
+        color?: string;
+        colorMn?: string;
+        stock?: number;
+        onlineStock?: number;
+        offlineStock?: number;
+        totalWeightGrams?: number;
+        purityValue?: number;
+        purityLabel?: string;
+        sku?: string;
+      }>) {
+        const normalizedStock =
+          typeof v.stock === "number"
+            ? toNonNegativeInt(v.stock)
+            : typeof v.onlineStock === "number"
+            ? toNonNegativeInt(v.onlineStock)
+            : 0;
+
+        const normalizedOnlineStock =
+          typeof v.onlineStock === "number"
+            ? toNonNegativeInt(v.onlineStock)
+            : normalizedStock;
+
         if (v.id && existingVariants.some((ev) => ev.id === v.id)) {
           // Update existing variant
           await db.update(productVariants).set({
             size: v.size || null,
             color: v.color || null,
             colorMn: v.colorMn || null,
-            stock,
+            stock: normalizedStock,
+            onlineStock: normalizedOnlineStock,
+            offlineStock: toNonNegativeInt(v.offlineStock),
+            totalWeightGrams: toNonNegativeDecimalString(v.totalWeightGrams),
+            purityValue:
+              typeof v.purityValue === "number" && Number.isInteger(v.purityValue)
+                ? Math.max(0, v.purityValue)
+                : null,
+            purityLabel:
+              typeof v.purityLabel === "string" && v.purityLabel.trim().length > 0
+                ? v.purityLabel.trim()
+                : null,
             sku: v.sku || null,
           }).where(eq(productVariants.id, v.id));
         } else {
@@ -159,7 +222,18 @@ export async function PUT(
             size: v.size || null,
             color: v.color || null,
             colorMn: v.colorMn || null,
-            stock,
+            stock: normalizedStock,
+            onlineStock: normalizedOnlineStock,
+            offlineStock: toNonNegativeInt(v.offlineStock),
+            totalWeightGrams: toNonNegativeDecimalString(v.totalWeightGrams),
+            purityValue:
+              typeof v.purityValue === "number" && Number.isInteger(v.purityValue)
+                ? Math.max(0, v.purityValue)
+                : null,
+            purityLabel:
+              typeof v.purityLabel === "string" && v.purityLabel.trim().length > 0
+                ? v.purityLabel.trim()
+                : null,
             sku: v.sku || null,
           });
         }

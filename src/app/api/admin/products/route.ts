@@ -6,6 +6,18 @@ import { auth } from "@/lib/auth";
 import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
 
+const INVENTORY_TYPES = new Set(["gold", "jewelry", "coral", "other"]);
+
+function toNonNegativeInt(value: unknown, fallback = 0): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.floor(value));
+}
+
+function toNonNegativeDecimalString(value: unknown, fallback = "0"): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(0, value).toFixed(3);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const session = await auth();
@@ -29,6 +41,9 @@ export async function POST(req: NextRequest) {
       categoryId,
       hasColorCategory,
       colorOptions,
+      isOnline,
+      inventoryType,
+      trackByWeight,
       images: productImages,
       variants,
     } = body;
@@ -67,6 +82,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (
+      inventoryType !== undefined &&
+      (typeof inventoryType !== "string" || !INVENTORY_TYPES.has(inventoryType))
+    ) {
+      return NextResponse.json(
+        { error: "Барааны төрлийн утга буруу байна" },
+        { status: 400 }
+      );
+    }
+
     // Check slug uniqueness
     const existingSlug = await db.query.products.findFirst({
       where: eq(products.slug, cleanSlug),
@@ -97,6 +122,12 @@ export async function POST(req: NextRequest) {
         categoryId: categoryId || null,
         hasColorCategory: resolvedHasColorCategory,
         colorOptions: resolvedHasColorCategory ? normalizedColorOptions : [],
+        isOnline: isOnline !== undefined ? !!isOnline : true,
+        inventoryType:
+          typeof inventoryType === "string" && INVENTORY_TYPES.has(inventoryType)
+            ? inventoryType
+            : "jewelry",
+        trackByWeight: trackByWeight !== undefined ? !!trackByWeight : false,
         images: productImages || [],
       })
       .returning();
@@ -110,13 +141,39 @@ export async function POST(req: NextRequest) {
             color?: string;
             colorMn?: string;
             stock: number;
+            onlineStock?: number;
+            offlineStock?: number;
+            totalWeightGrams?: number;
+            purityValue?: number;
+            purityLabel?: string;
             sku?: string;
           }) => ({
             productId: product.id,
             size: v.size || null,
             color: v.color || null,
             colorMn: v.colorMn || null,
-            stock: typeof v.stock === "number" ? Math.max(0, Math.floor(v.stock)) : 0,
+            stock:
+              typeof v.stock === "number"
+                ? toNonNegativeInt(v.stock)
+                : typeof v.onlineStock === "number"
+                ? toNonNegativeInt(v.onlineStock)
+                : 0,
+            onlineStock:
+              typeof v.onlineStock === "number"
+                ? toNonNegativeInt(v.onlineStock)
+                : typeof v.stock === "number"
+                ? toNonNegativeInt(v.stock)
+                : 0,
+            offlineStock: toNonNegativeInt(v.offlineStock),
+            totalWeightGrams: toNonNegativeDecimalString(v.totalWeightGrams),
+            purityValue:
+              typeof v.purityValue === "number" && Number.isInteger(v.purityValue)
+                ? Math.max(0, v.purityValue)
+                : null,
+            purityLabel:
+              typeof v.purityLabel === "string" && v.purityLabel.trim().length > 0
+                ? v.purityLabel.trim()
+                : null,
             sku: v.sku || null,
           })
         )

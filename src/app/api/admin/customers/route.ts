@@ -37,7 +37,6 @@ export async function GET(req: NextRequest) {
       .select({
         id: users.id,
         name: users.name,
-        email: users.email,
         phone: users.phone,
         role: users.role,
         createdAt: users.createdAt,
@@ -46,7 +45,7 @@ export async function GET(req: NextRequest) {
       })
       .from(users)
       .leftJoin(orders, eq(orders.userId, users.id))
-      .groupBy(users.id, users.name, users.email, users.phone, users.role, users.createdAt)
+      .groupBy(users.id, users.name, users.phone, users.role, users.createdAt)
       .orderBy(desc(users.createdAt))
       .limit(500);
 
@@ -80,7 +79,7 @@ export async function PATCH(req: NextRequest) {
 
     const target = await db.query.users.findFirst({
       where: eq(users.id, userId),
-      columns: { id: true, name: true, email: true, role: true },
+      columns: { id: true, name: true, role: true },
     });
     if (!target) {
       return NextResponse.json({ error: "Хэрэглэгч олдсонгүй" }, { status: 404 });
@@ -97,7 +96,7 @@ export async function PATCH(req: NextRequest) {
       action: "update",
       entity: "user",
       entityId: userId,
-      summary: `${target.name || target.email}: ${role === "admin" ? "админ болгов" : "хэрэглэгч болгов"}`,
+      summary: `${target.name || "Хэрэглэгч"}: ${role === "admin" ? "админ болгов" : "хэрэглэгч болгов"}`,
       details: { from: target.role, to: role },
     });
 

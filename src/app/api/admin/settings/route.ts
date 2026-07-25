@@ -51,7 +51,7 @@ export async function PUT(req: NextRequest) {
     const ALLOWED_KEYS = [
       "SHIPPING_COST",
       "QPAY_INVOICE_CODE", "QPAY_USERNAME", "QPAY_PASSWORD",
-      "STORE_NAME", "STORE_PHONE", "STORE_EMAIL", "STORE_ADDRESS",
+      "STORE_NAME", "STORE_PHONE", "STORE_ADDRESS",
     ];
 
     const validEntries = entries.filter(([key]) => ALLOWED_KEYS.includes(key.trim()));

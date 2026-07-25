@@ -42,6 +42,8 @@ vi.mock("@/lib/db/schema", () => ({
   products: { id: "products.id", slug: "products.slug", categoryId: "products.categoryId", active: "products.active" },
   productVariants: { id: "productVariants.id", productId: "productVariants.productId" },
   orderItems: { productId: "orderItems.productId", variantId: "orderItems.variantId" },
+  inventoryMovements: { id: "inventoryMovements.id" },
+  auditLogs: { id: "auditLogs.id" },
 }));
 
 const sqlTag = (strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values, type: "sql" });
@@ -211,9 +213,9 @@ describe("PUT /api/admin/products/[id] - Update Product & Stock", () => {
 
     // v2 should NOT be hard-deleted
     expect(mockDeleteWhere).not.toHaveBeenCalled();
-    // v2 should have stock set to 0 (the only call with just {stock:0})
+    // v2 should have stock and online stock set to 0
     const stockZeroCall = mockUpdateSet.mock.calls.find(
-      (c) => c[0]?.stock === 0 && Object.keys(c[0]).length === 1
+      (c) => c[0]?.stock === 0 && c[0]?.onlineStock === 0
     );
     expect(stockZeroCall).toBeDefined();
   });
@@ -262,6 +264,24 @@ describe("PATCH /api/admin/stock - Bulk Stock Update", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuth.mockResolvedValue({ user: { role: "admin" } });
+    mockVariantsFindMany.mockResolvedValue([
+      {
+        id: "v1",
+        productId: "p1",
+        stock: 10,
+        onlineStock: 10,
+        offlineStock: 0,
+        totalWeightGrams: "0",
+      },
+      {
+        id: "v2",
+        productId: "p1",
+        stock: 8,
+        onlineStock: 8,
+        offlineStock: 0,
+        totalWeightGrams: "0",
+      },
+    ]);
   });
 
   it("returns 401 if not admin", async () => {
@@ -330,6 +350,45 @@ describe("PATCH /api/admin/stock - Bulk Stock Update", () => {
     const res = await PATCH(makeReq({ updates: [{ id: "v1", stock: 7.9 }] }));
     const data = await res.json();
     expect(data.count).toBe(1);
+  });
+
+  it("supports delta mode for quantity and grams", async () => {
+    const { PATCH } = await import("@/app/api/admin/stock/route");
+    const res = await PATCH(
+      makeReq({
+        updates: [
+          {
+            id: "v1",
+            mode: "delta",
+            quantityDelta: 3,
+            weightDeltaGrams: 1.25,
+            reasonCode: "manual_adjustment",
+          },
+        ],
+      })
+    );
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.success).toBe(true);
+    expect(data.count).toBe(1);
+  });
+
+  it("rejects delta mode when it would cause negative stock", async () => {
+    const { PATCH } = await import("@/app/api/admin/stock/route");
+    const res = await PATCH(
+      makeReq({
+        updates: [
+          {
+            id: "v1",
+            mode: "delta",
+            quantityDelta: -999,
+          },
+        ],
+      })
+    );
+    const data = await res.json();
+    expect(res.status).toBe(500);
+    expect(data.error).toContain("Сөрөг");
   });
 });
 

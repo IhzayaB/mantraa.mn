@@ -28,7 +28,6 @@ interface CustomerOrder {
 interface Customer {
   id: string;
   name: string | null;
-  email: string;
   phone: string | null;
   role: string;
   createdAt: string;
@@ -77,7 +76,6 @@ export default function CustomersPage() {
       result = result.filter(
         (c) =>
           (c.name || "").toLowerCase().includes(q) ||
-          c.email.toLowerCase().includes(q) ||
           (c.phone || "").includes(q)
       );
     }
@@ -152,7 +150,7 @@ export default function CustomersPage() {
           <div className="relative flex-1 sm:flex-none">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Нэр, и-мэйл, утас..."
+              placeholder="Нэр, утас..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="pl-9 h-10 w-full sm:w-[220px]"
@@ -193,7 +191,7 @@ export default function CustomersPage() {
                         {c.role === "admin" ? "Админ" : "Хэрэглэгч"}
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">{c.email} {c.phone ? `• ${c.phone}` : ""}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{c.phone || "Утас оруулаагүй"}</p>
                   </div>
                   <div className="flex items-center gap-2 sm:gap-6 shrink-0 text-right">
                     <div className="hidden sm:block">

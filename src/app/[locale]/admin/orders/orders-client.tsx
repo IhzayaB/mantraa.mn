@@ -19,7 +19,6 @@ import {
   Trash2,
   Calendar,
   Phone,
-  Mail,
   MapPin,
   Package,
   CreditCard,
@@ -47,7 +46,6 @@ interface Order {
   id: string;
   orderNumber: string;
   customerName: string;
-  customerEmail: string;
   customerPhone: string;
   shippingAddress?: string | null;
   city?: string | null;
@@ -177,7 +175,6 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
           o.orderNumber.toLowerCase().includes(q) ||
           o.customerName.toLowerCase().includes(q) ||
           o.customerPhone.includes(q) ||
-          o.customerEmail.toLowerCase().includes(q) ||
           o.items.some((item) => item.name.toLowerCase().includes(q)) ||
           (o.notes && o.notes.toLowerCase().includes(q))
       );
@@ -205,10 +202,10 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     try {
-      const res = await fetch("/api/admin/orders/update-status-with-email", {
+      const res = await fetch("/api/admin/orders/update-status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, status: newStatus, sendNotification: true }),
+        body: JSON.stringify({ orderId, status: newStatus, sendNotification: false }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -244,10 +241,10 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
     try {
       const results = await Promise.allSettled(
         Array.from(selectedIds).map(async (id) => {
-          const res = await fetch("/api/admin/orders/update-status-with-email", {
+          const res = await fetch("/api/admin/orders/update-status", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId: id, status: newStatus, sendNotification: true }),
+            body: JSON.stringify({ orderId: id, status: newStatus, sendNotification: false }),
           });
           if (!res.ok) throw new Error(id);
           return id;
@@ -327,14 +324,13 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
   };
 
   const exportCSV = () => {
-    const rows = [["Дугаар", "Нэр", "Утас", "И-мэйл", "Хаяг", "Хот", "Дүүрэг", "Төлөв", "Дүн", "Хүргэлт", "Хөнгөлөлт", "Купон", "Нийт", "Бараа", "QPay Invoice", "Тэмдэглэл", "Огноо"]];
+    const rows = [["Дугаар", "Нэр", "Утас", "Хаяг", "Хот", "Дүүрэг", "Төлөв", "Дүн", "Хүргэлт", "Хөнгөлөлт", "Купон", "Нийт", "Бараа", "QPay Invoice", "Тэмдэглэл", "Огноо"]];
     filtered.forEach((o) => {
       const itemsSummary = o.items.map((i) => `${i.name}${i.size ? `(${i.size})` : ""}×${i.quantity}`).join("; ");
       rows.push([
         o.orderNumber,
         o.customerName,
         o.customerPhone,
-        o.customerEmail,
         o.shippingAddress || "",
         o.city || "",
         o.district || "",
@@ -405,7 +401,7 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               className="pl-9 h-10 w-full"
-              placeholder="Дугаар, нэр, утас, бараа..."
+              placeholder="Дугаар, нэр, утас, бараа, тэмдэглэл..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
@@ -548,13 +544,6 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
                           </a>
                           <CopyButton text={order.customerPhone} label="Утас" />
                         </div>
-                        {order.customerEmail && (
-                          <div className="flex items-center gap-1.5 text-muted-foreground">
-                            <Mail className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate text-xs">{order.customerEmail}</span>
-                            <CopyButton text={order.customerEmail} label="И-мэйл" />
-                          </div>
-                        )}
                       </div>
 
                       {/* Row 3: Address */}

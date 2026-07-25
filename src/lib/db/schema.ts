@@ -71,6 +71,14 @@ export const productStyleEnum = pgEnum("product_style", [
   "set",
 ]);
 
+export const inventoryMovementTypeEnum = pgEnum("inventory_movement_type", [
+  "stock_in",
+  "stock_out",
+  "adjustment",
+  "order",
+  "return",
+]);
+
 // ── Users ──────────────────────────────────────────
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -153,12 +161,17 @@ export const products = pgTable("products", {
   materialOptions: jsonb("material_options"),
   hasStyleCategory: boolean("has_style_category").default(false),
   styleOptions: jsonb("style_options"),
+  isOnline: boolean("is_online").default(true).notNull(),
+  inventoryType: varchar("inventory_type", { length: 30 }).default("jewelry").notNull(),
+  trackByWeight: boolean("track_by_weight").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ([
   index("products_category_id_idx").on(table.categoryId),
   index("products_active_idx").on(table.active),
   index("products_featured_idx").on(table.featured),
+  index("products_is_online_idx").on(table.isOnline),
+  index("products_inventory_type_idx").on(table.inventoryType),
 ]));
 
 // ── Product Variants (size + stock) ────────────────
@@ -171,9 +184,19 @@ export const productVariants = pgTable("product_variants", {
   color: varchar("color", { length: 50 }),
   colorMn: varchar("color_mn", { length: 50 }),
   stock: integer("stock").default(0).notNull(),
+  onlineStock: integer("online_stock").default(0).notNull(),
+  reservedOnlineStock: integer("reserved_online_stock").default(0).notNull(),
+  offlineStock: integer("offline_stock").default(0).notNull(),
+  totalWeightGrams: decimal("total_weight_grams", { precision: 12, scale: 3 }).default("0").notNull(),
+  purityValue: integer("purity_value"),
+  purityLabel: varchar("purity_label", { length: 30 }),
   sku: varchar("sku", { length: 100 }),
 }, (table) => ([
   index("product_variants_product_id_idx").on(table.productId),
+  index("product_variants_online_stock_idx").on(table.onlineStock),
+  index("product_variants_reserved_online_stock_idx").on(table.reservedOnlineStock),
+  index("product_variants_offline_stock_idx").on(table.offlineStock),
+  index("product_variants_purity_value_idx").on(table.purityValue),
 ]));
 
 // ── Orders ─────────────────────────────────────────
@@ -263,6 +286,31 @@ export const auditLogs = pgTable("audit_logs", {
   index("audit_logs_entity_idx").on(table.entity),
 ]));
 
+// ── Inventory Movements ───────────────────────────
+export const inventoryMovements = pgTable("inventory_movements", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  productId: uuid("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  variantId: uuid("variant_id")
+    .notNull()
+    .references(() => productVariants.id, { onDelete: "cascade" }),
+  orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+  movementType: inventoryMovementTypeEnum("movement_type").notNull(),
+  quantityDelta: integer("quantity_delta").default(0).notNull(),
+  weightDeltaGrams: decimal("weight_delta_grams", { precision: 12, scale: 3 }).default("0").notNull(),
+  channel: varchar("channel", { length: 20 }).default("manual").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ([
+  index("inventory_movements_product_id_idx").on(table.productId),
+  index("inventory_movements_variant_id_idx").on(table.variantId),
+  index("inventory_movements_order_id_idx").on(table.orderId),
+  index("inventory_movements_type_idx").on(table.movementType),
+  index("inventory_movements_created_at_idx").on(table.createdAt),
+]));
+
 
 // ── Relations ──────────────────────────────────────
 export const usersRelations = relations(users, ({ many }) => ({
@@ -282,13 +330,15 @@ export const productsRelations = relations(products, ({ one, many }) => ({
   }),
   variants: many(productVariants),
   orderItems: many(orderItems),
+  inventoryMovements: many(inventoryMovements),
 }));
 
-export const productVariantsRelations = relations(productVariants, ({ one }) => ({
+export const productVariantsRelations = relations(productVariants, ({ one, many }) => ({
   product: one(products, {
     fields: [productVariants.productId],
     references: [products.id],
   }),
+  inventoryMovements: many(inventoryMovements),
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -297,6 +347,26 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
     references: [users.id],
   }),
   items: many(orderItems),
+  inventoryMovements: many(inventoryMovements),
+}));
+
+export const inventoryMovementsRelations = relations(inventoryMovements, ({ one }) => ({
+  product: one(products, {
+    fields: [inventoryMovements.productId],
+    references: [products.id],
+  }),
+  variant: one(productVariants, {
+    fields: [inventoryMovements.variantId],
+    references: [productVariants.id],
+  }),
+  order: one(orders, {
+    fields: [inventoryMovements.orderId],
+    references: [orders.id],
+  }),
+  creator: one(users, {
+    fields: [inventoryMovements.createdBy],
+    references: [users.id],
+  }),
 }));
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
@@ -338,6 +408,8 @@ export type ProductVariant = typeof productVariants.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;
 export type OrderItem = typeof orderItems.$inferSelect;
+export type InventoryMovement = typeof inventoryMovements.$inferSelect;
+export type NewInventoryMovement = typeof inventoryMovements.$inferInsert;
 export type Coupon = typeof coupons.$inferSelect;
 export type StoreSetting = typeof storeSettings.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;

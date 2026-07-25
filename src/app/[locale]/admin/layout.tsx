@@ -22,6 +22,7 @@ export default async function AdminLayout({
     { href: "/admin/categories", label: "Ангилал", icon: "Tags" as const },
     { href: "/admin/coupons", label: "Купон", icon: "Ticket" as const },
     { href: "/admin/stock", label: "Нөөц", icon: "Warehouse" as const },
+    { href: "/admin/inventory", label: "Агуулах", icon: "Warehouse" as const },
     { href: "/admin/customers", label: "Хэрэглэгч", icon: "Users" as const },
     { href: "/admin/activity", label: "Бүртгэл", icon: "Activity" as const },
     { href: "/admin/settings", label: "Тохиргоо", icon: "Settings" as const },

@@ -1,24 +1,15 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
-import { sendInfoEmail } from "@/lib/email";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { applyOrderReservationTransition } from "@/lib/inventory-reservations";
 
 const updateOrderStatusSchema = z.object({
   orderId: z.string().uuid(),
   status: z.enum(["pending", "paid", "processing", "shipped", "delivered", "cancelled"]),
-  sendNotification: z.boolean().default(true),
+  sendNotification: z.boolean().optional(),
 });
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: "Хүлээгдэж буй",
-  paid: "Төлөгдсөн",
-  processing: "Бэлтгэж буй",
-  shipped: "Илгээсэн",
-  delivered: "Хүргэсэн",
-  cancelled: "Цуцлагдсан",
-};
 
 export async function POST(req: Request) {
   try {
@@ -32,7 +23,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { orderId, status, sendNotification } = updateOrderStatusSchema.parse(body);
+    const { orderId, status } = updateOrderStatusSchema.parse(body);
 
     // Get order details
     const [order] = await db
@@ -48,70 +39,25 @@ export async function POST(req: Request) {
       );
     }
 
-    // Update order status
-    await db
-      .update(orders)
-      .set({ status, updatedAt: new Date() })
-      .where(eq(orders.id, orderId));
-
-    // Send notification email
-    if (sendNotification && order.customerEmail) {
-      const statusLabel = STATUS_LABELS[status] || status;
-      
-      const emailResult = await sendInfoEmail({
-        to: order.customerEmail,
-        subject: `Таны захиалга #${order.orderNumber} статус өөрчлөгдлөө`,
-        html: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#f5fafa">
-            <div style="text-align:center;padding:20px 0">
-              <h1 style="color:#C6973F;margin:0;font-size:24px">Munsel.mn</h1>
-            </div>
-            
-            <div style="background:#ffffff;border-radius:12px;padding:24px;margin:16px 0">
-              <h2 style="color:#2c3e3f;margin-top:0;font-size:18px">Захиалгын статус обновлагдлаа</h2>
-              <p style="color:#666;font-size:15px">Сайн байна уу, ${order.customerName || "хэрэглэгч"}!</p>
-              
-              <div style="background:#e4f1f2;border-radius:8px;padding:14px;margin:16px 0">
-                <p style="margin:0;font-size:13px">
-                  <strong style="color:#2c3e3f">Захиалга:</strong> #${order.orderNumber}<br/>
-                  <strong style="color:#2c3e3f">Шинэ статус:</strong> <span style="color:#C6973F;font-weight:bold">${statusLabel}</span>
-                </p>
-              </div>
-
-              ${status === "shipped" ? `
-                <p style="color:#666;font-size:14px">
-                  📦 Таны захиалга аль хэдийн илгээгдсэн байна. Хүргэлтийн дээврийн дугаарыг удахгүй авах болно.
-                </p>
-              ` : ""}
-
-              ${status === "delivered" ? `
-                <p style="color:#666;font-size:14px">
-                  ✅ Таны захиалга амжилттай хүргэгдсэн! Сайтар худалдаж авсан танд баярлалаа.
-                </p>
-              ` : ""}
-
-              ${status === "cancelled" ? `
-                <p style="color:#666;font-size:14px">
-                  ❌ Таны захиалга цуцлагдсан. Асуух зүйл байвал манай багтай холбогдоно уу.
-                </p>
-              ` : ""}
-            </div>
-
-            <p style="text-align:center;color:#9a9a9a;font-size:12px;margin-top:24px">
-              Асуух зүйл байвал +976 8802-9180 дугаарт холбогдоно уу.<br/>
-              © ${new Date().getFullYear()} Munsel.mn
-            </p>
-          </div>
-        `,
-      });
-
-      if (!emailResult.success) {
-        console.error(
-          `Order status email was not sent for order ${order.orderNumber}`,
-          emailResult.error
-        );
+    const runInTransaction = async <T>(
+      fn: (tx: typeof db) => Promise<T>
+    ): Promise<T> => {
+      const maybeDbWithTransaction = db as typeof db & {
+        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+      };
+      if (typeof maybeDbWithTransaction.transaction === "function") {
+        return maybeDbWithTransaction.transaction(fn);
       }
-    }
+      return fn(db);
+    };
+
+    await runInTransaction(async (tx) => {
+      await applyOrderReservationTransition(tx, orderId, order.status, status);
+      await tx
+        .update(orders)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(orders.id, orderId));
+    });
 
     return Response.json({
       success: true,

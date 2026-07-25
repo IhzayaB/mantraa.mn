@@ -15,7 +15,6 @@ import { Activity, Loader2, Plus, Pencil, Trash2 } from "lucide-react";
 
 interface AuditLog {
   id: string;
-  userEmail: string | null;
   userName: string | null;
   action: string;
   entity: string;
@@ -119,7 +118,7 @@ export default function ActivityPage() {
                       <span className="text-sm font-medium truncate">{log.summary || a.label}</span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {log.userName || log.userEmail || "Тодорхойгүй"} •{" "}
+                      {log.userName || "Тодорхойгүй"} •{" "}
                       {new Date(log.createdAt).toLocaleString("mn-MN")}
                     </p>
                   </div>

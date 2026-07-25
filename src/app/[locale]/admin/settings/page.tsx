@@ -24,7 +24,6 @@ const SETTINGS_GROUPS: SettingsGroup[] = [
     keys: [
       { key: "STORE_NAME", label: "Дэлгүүрийн нэр", placeholder: "Munsel.mn" },
       { key: "STORE_PHONE", label: "Утас", placeholder: "88029180" },
-      { key: "STORE_EMAIL", label: "И-мэйл", placeholder: "info@munsel.mn" },
       { key: "STORE_ADDRESS", label: "Хаяг", placeholder: "Улаанбаатар" },
     ],
   },

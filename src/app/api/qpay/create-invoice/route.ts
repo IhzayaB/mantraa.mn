@@ -7,6 +7,10 @@ import { generateOrderNumber } from "@/lib/utils";
 import { getShippingSettings } from "@/lib/settings";
 import { auth } from "@/lib/auth";
 import { rateLimitAsync, getRateLimitKey } from "@/lib/rate-limit";
+import {
+  applyOrderReservationTransition,
+  reserveOnlineStockForOrder,
+} from "@/lib/inventory-reservations";
 
 export async function POST(req: NextRequest) {
   try {
@@ -70,7 +74,14 @@ export async function POST(req: NextRequest) {
 
     let variantMap = new Map<
       string,
-      { stock: number; productId: string; size: string | null; color: string | null }
+      {
+        stock: number;
+        onlineStock: number;
+        reservedOnlineStock: number;
+        productId: string;
+        size: string | null;
+        color: string | null;
+      }
     >();
     if (variantIds.length > 0) {
       const uniqueVariantIds = [...new Set<string>(variantIds)];
@@ -80,8 +91,24 @@ export async function POST(req: NextRequest) {
       variantMap = new Map(
         dbVariants.map((v) => [
           v.id,
-          { stock: v.stock, productId: v.productId, size: v.size, color: v.color },
+          {
+            stock: v.stock,
+            onlineStock: v.onlineStock,
+            reservedOnlineStock: v.reservedOnlineStock,
+            productId: v.productId,
+            size: v.size,
+            color: v.color,
+          },
         ])
+      );
+    }
+
+    const variantDemand = new Map<string, number>();
+    for (const item of items as Array<{ variantId?: string; quantity: number }>) {
+      if (!item.variantId) continue;
+      variantDemand.set(
+        item.variantId,
+        (variantDemand.get(item.variantId) ?? 0) + Math.floor(item.quantity)
       );
     }
 
@@ -117,14 +144,27 @@ export async function POST(req: NextRequest) {
             { status: 400 }
           );
         }
-        if (variant.stock < item.quantity) {
-          return NextResponse.json(
-            { error: `Insufficient stock for ${item.name}` },
-            { status: 400 }
-          );
-        }
       }
       subtotal += realPrice * item.quantity;
+    }
+
+    for (const [variantId, requestedQty] of variantDemand.entries()) {
+      const variant = variantMap.get(variantId);
+      if (!variant) {
+        return NextResponse.json(
+          { error: `Invalid variant: ${variantId}` },
+          { status: 400 }
+        );
+      }
+      const availableOnline =
+        (variant.onlineStock ?? variant.stock ?? 0) -
+        (variant.reservedOnlineStock ?? 0);
+      if (availableOnline < requestedQty) {
+        return NextResponse.json(
+          { error: `Онлайн нөөц хүрэлцэхгүй байна: ${variantId}` },
+          { status: 400 }
+        );
+      }
     }
 
     const { shippingCost } = await getShippingSettings();
@@ -156,77 +196,104 @@ export async function POST(req: NextRequest) {
 
     const orderNumber = generateOrderNumber();
 
-    // Create order in DB with server-validated prices
-    const [order] = await db
-      .insert(orders)
-      .values({
-        orderNumber,
-        userId,
-        customerName: sanitizedCustomer.name,
-        customerEmail: sanitizedCustomer.email,
-        customerPhone: sanitizedCustomer.phone,
-        shippingAddress: sanitizedCustomer.address,
-        city: sanitizedCustomer.city,
-        district: sanitizedCustomer.district,
-        notes: sanitizedCustomer.notes,
-        subtotal: subtotal.toString(),
-        shippingCost: shippingCost.toString(),
-        discount: discount.toString(),
-        couponCode: couponCode ? String(couponCode).toUpperCase() : null,
-        total: total.toString(),
-        status: "pending",
-      })
-      .returning();
-
-    // Create order items with server-validated prices
-    await db.insert(orderItems).values(
-      items.map((item: {
-        productId: string;
-        variantId?: string;
-        quantity: number;
-        name: string;
-        size?: string;
-        color?: string;
-      }) => {
-        const variant = item.variantId ? variantMap.get(item.variantId) : undefined;
-        return {
-          orderId: order.id,
-          productId: item.productId,
-          variantId: item.variantId || null,
-          // Derive display fields from DB records, never trust client input
-          name: productNameMap.get(item.productId) || "",
-          size: variant?.size ?? null,
-          color: variant?.color ?? null,
-          quantity: item.quantity,
-          price: (priceMap.get(item.productId) || 0).toString(),
-        };
-      })
-    );
-
-    // Atomically increment coupon used count (with max_uses guard)
-    if (appliedCouponId) {
-      const [updated] = await db.update(coupons)
-        .set({ usedCount: sql`${coupons.usedCount} + 1` })
-        .where(
-          and(
-            eq(coupons.id, appliedCouponId),
-            sql`(${coupons.maxUses} IS NULL OR ${coupons.usedCount} < ${coupons.maxUses})`
-          )
-        )
-        .returning({ id: coupons.id });
-      if (!updated) {
-        // Coupon was used up between check and now — still proceed but without discount
-        // The discount was already applied to the total, so we need to recalculate
-        // For simplicity, we proceed — the order total is already locked in
+    const runInTransaction = async <T>(
+      fn: (tx: typeof db) => Promise<T>
+    ): Promise<T> => {
+      const maybeDbWithTransaction = db as typeof db & {
+        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+      };
+      if (typeof maybeDbWithTransaction.transaction === "function") {
+        return maybeDbWithTransaction.transaction(fn);
       }
-    }
+      return fn(db);
+    };
+
+    const order = await runInTransaction(async (tx) => {
+      const [createdOrder] = await tx
+        .insert(orders)
+        .values({
+          orderNumber,
+          userId,
+          customerName: sanitizedCustomer.name,
+          customerEmail: sanitizedCustomer.email,
+          customerPhone: sanitizedCustomer.phone,
+          shippingAddress: sanitizedCustomer.address,
+          city: sanitizedCustomer.city,
+          district: sanitizedCustomer.district,
+          notes: sanitizedCustomer.notes,
+          subtotal: subtotal.toString(),
+          shippingCost: shippingCost.toString(),
+          discount: discount.toString(),
+          couponCode: couponCode ? String(couponCode).toUpperCase() : null,
+          total: total.toString(),
+          status: "pending",
+        })
+        .returning();
+
+      await tx.insert(orderItems).values(
+        items.map((item: {
+          productId: string;
+          variantId?: string;
+          quantity: number;
+          name: string;
+          size?: string;
+          color?: string;
+        }) => {
+          const variant = item.variantId ? variantMap.get(item.variantId) : undefined;
+          return {
+            orderId: createdOrder.id,
+            productId: item.productId,
+            variantId: item.variantId || null,
+            name: productNameMap.get(item.productId) || "",
+            size: variant?.size ?? null,
+            color: variant?.color ?? null,
+            quantity: item.quantity,
+            price: (priceMap.get(item.productId) || 0).toString(),
+          };
+        })
+      );
+
+      await reserveOnlineStockForOrder(
+        tx,
+        Array.from(variantDemand.entries()).map(([variantId, quantity]) => ({
+          variantId,
+          quantity,
+        }))
+      );
+
+      if (appliedCouponId) {
+        await tx
+          .update(coupons)
+          .set({ usedCount: sql`${coupons.usedCount} + 1` })
+          .where(
+            and(
+              eq(coupons.id, appliedCouponId),
+              sql`(${coupons.maxUses} IS NULL OR ${coupons.usedCount} < ${coupons.maxUses})`
+            )
+          );
+      }
+
+      return createdOrder;
+    });
 
     // Create QPay invoice
-    const qpayInvoice = await createQPayInvoice(
-      orderNumber,
-      total,
-      `Munsel.mn захиалга #${orderNumber}`
-    );
+    let qpayInvoice;
+    try {
+      qpayInvoice = await createQPayInvoice(
+        orderNumber,
+        total,
+        `Munsel.mn захиалга #${orderNumber}`
+      );
+    } catch (qpayError) {
+      await runInTransaction(async (tx) => {
+        await applyOrderReservationTransition(tx, order.id, "pending", "cancelled");
+        await tx
+          .update(orders)
+          .set({ status: "cancelled", updatedAt: new Date() })
+          .where(eq(orders.id, order.id));
+      });
+      throw qpayError;
+    }
 
     // Update order with QPay invoice ID
     await db
