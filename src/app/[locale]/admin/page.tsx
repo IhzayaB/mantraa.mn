@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { products, orders, orderItems, users, productVariants } from "@/lib/db/schema";
-import { count, eq, sql, desc, and, gte, isNull } from "drizzle-orm";
+import { count, eq, sql, and, gte, isNull } from "drizzle-orm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Truck,
   Ban,
+  BarChart3,
+  ClipboardList,
 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
@@ -31,6 +33,7 @@ export default async function AdminDashboardPage() {
     [revenue],
     [weekOrders],
     [monthRevenue],
+    [inventorySummary],
     statusBreakdown,
     topProducts,
     lowStockItems,
@@ -52,6 +55,18 @@ export default async function AdminDashboardPage() {
       .select({ total: sql<string>`COALESCE(SUM(${orders.total}::numeric), 0)` })
       .from(orders)
       .where(and(eq(orders.status, "paid"), gte(orders.createdAt, thirtyDaysAgo), isNull(orders.deletedAt))),
+    // Inventory quick summary for the dashboard panel
+    db
+      .select({
+        onlineTotal: sql<number>`COALESCE(SUM(${productVariants.onlineStock}), 0)::int`,
+        offlineTotal: sql<number>`COALESCE(SUM(${productVariants.offlineStock}), 0)::int`,
+        lowCount: sql<number>`COUNT(*) FILTER (WHERE (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= 3 AND ${products.active} = true)::int`,
+        outCount: sql<number>`COUNT(*) FILTER (WHERE (${productVariants.onlineStock} + ${productVariants.offlineStock}) = 0 AND ${products.active} = true)::int`,
+        weightTotal: sql<string>`COALESCE(SUM(${productVariants.totalWeightGrams}), 0)::numeric(12,3)`,
+      })
+      .from(productVariants)
+      .innerJoin(products, eq(productVariants.productId, products.id))
+      .where(sql`${products.active} = true`),
     db
       .select({ status: orders.status, count: count() })
       .from(orders)
@@ -73,18 +88,22 @@ export default async function AdminDashboardPage() {
       .groupBy(orderItems.productId, orderItems.name)
       .orderBy(sql`total_qty DESC`)
       .limit(5),
+    // Fixed: use online_stock + offline_stock, not the legacy stock column
     db
       .select({
         variantId: productVariants.id,
         size: productVariants.size,
-        stock: productVariants.stock,
+        onlineStock: productVariants.onlineStock,
+        offlineStock: productVariants.offlineStock,
         productName: products.nameMn,
         productId: products.id,
       })
       .from(productVariants)
       .innerJoin(products, eq(productVariants.productId, products.id))
-      .where(sql`${productVariants.stock} <= 3`)
-      .orderBy(productVariants.stock)
+      .where(
+        sql`${products.active} = true AND (${productVariants.onlineStock} + ${productVariants.offlineStock}) <= 3`
+      )
+      .orderBy(sql`${productVariants.onlineStock} + ${productVariants.offlineStock}`)
       .limit(10),
     db.query.orders.findMany({
       where: isNull(orders.deletedAt),
@@ -181,6 +200,66 @@ export default async function AdminDashboardPage() {
             </p>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Inventory quick-status panel */}
+      <div className="rounded-lg border bg-card overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/30">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-muted-foreground" />
+            <span className="font-semibold text-sm">Агуулахын дүн</span>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <Link href="/admin/stock" className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors">
+              <ClipboardList className="h-3.5 w-3.5" />
+              Нөөц засах
+            </Link>
+            <span className="text-muted-foreground">·</span>
+            <Link href="/admin/inventory" className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Агуулах →
+            </Link>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0">
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground mb-1">Онлайн нөөц</p>
+            <p className="text-xl font-bold">{Number(inventorySummary?.onlineTotal ?? 0).toLocaleString("mn-MN")}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">ширхэг</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground mb-1">Оффлайн нөөц</p>
+            <p className="text-xl font-bold">{Number(inventorySummary?.offlineTotal ?? 0).toLocaleString("mn-MN")}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">ширхэг</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground mb-1">Нийт жин</p>
+            <p className="text-xl font-bold">
+              {Number(inventorySummary?.weightTotal ?? 0).toLocaleString("mn-MN", { maximumFractionDigits: 1 })}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">грамм</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-muted-foreground mb-1">Нөөцийн анхаарал</p>
+            <div className="flex items-center gap-3 mt-1">
+              {Number(inventorySummary?.outCount ?? 0) > 0 ? (
+                <div className="flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="text-sm font-semibold text-rose-600">{inventorySummary?.outCount} дууссан</span>
+                </div>
+              ) : null}
+              {Number(inventorySummary?.lowCount ?? 0) > 0 ? (
+                <div className="flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+                  <span className="text-sm font-semibold text-amber-600">{inventorySummary?.lowCount} бага</span>
+                </div>
+              ) : null}
+              {Number(inventorySummary?.outCount ?? 0) === 0 && Number(inventorySummary?.lowCount ?? 0) === 0 && (
+                <span className="text-sm text-emerald-600 font-medium">✓ Хэвийн</span>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -306,17 +385,27 @@ export default async function AdminDashboardPage() {
               </p>
             ) : (
               <div className="space-y-2">
-                {lowStockItems.map((item) => (
-                  <div key={item.variantId} className="flex items-center justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm truncate">{item.productName}</p>
-                      <p className="text-xs text-muted-foreground">{item.size}</p>
+                {lowStockItems.map((item) => {
+                  const total = (item.onlineStock ?? 0) + (item.offlineStock ?? 0);
+                  return (
+                    <div key={item.variantId} className="flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm truncate">{item.productName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.size}
+                          {item.onlineStock != null && (
+                            <span className="ml-1 text-muted-foreground">
+                              (онлайн: {item.onlineStock} / оффлайн: {item.offlineStock})
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <Badge variant={total === 0 ? "destructive" : "secondary"} className="shrink-0 ml-2">
+                        {total === 0 ? "Дууссан" : `${total} ш`}
+                      </Badge>
                     </div>
-                    <Badge variant={item.stock === 0 ? "destructive" : "secondary"} className="shrink-0">
-                      {item.stock === 0 ? "Дууссан" : `${item.stock} ширхэг`}
-                    </Badge>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>

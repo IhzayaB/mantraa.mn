@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Eye, CheckCircle, Search, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 
 type VariantRow = {
@@ -44,12 +44,20 @@ function formatWeight(v: string | number) {
   return n.toFixed(3);
 }
 
+function DeltaBadge({ delta }: { delta: number }) {
+  if (delta === 0) return <span className="text-muted-foreground">0</span>;
+  if (delta > 0) return <span className="text-emerald-600 font-semibold">+{delta}</span>;
+  return <span className="text-rose-600 font-semibold">{delta}</span>;
+}
+
 export default function InventoryCycleCountPage() {
   const [variants, setVariants] = useState<VariantRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<PreviewDiff[]>([]);
   const [inputs, setInputs] = useState<Record<string, CountInput>>({});
+  const [search, setSearch] = useState("");
+  const [showChangedOnly, setShowChangedOnly] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -70,16 +78,15 @@ export default function InventoryCycleCountPage() {
         }
         setInputs(init);
       })
-      .catch(() => toast.error("Cycle count өгөгдөл ачаалж чадсангүй"))
+      .catch(() => toast.error("Тооллогын өгөгдөл ачаалж чадсангүй"))
       .finally(() => {
         if (mounted) setLoading(false);
       });
 
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, []);
 
+  // Entries that actually differ from the current system values
   const changedEntries = useMemo(() => {
     return variants
       .map((row) => {
@@ -90,13 +97,7 @@ export default function InventoryCycleCountPage() {
         const nextOffline = Number(input.offline);
         const nextWeight = Number(input.weight);
 
-        if (
-          !Number.isFinite(nextOnline) ||
-          !Number.isFinite(nextOffline) ||
-          !Number.isFinite(nextWeight)
-        ) {
-          return null;
-        }
+        if (!Number.isFinite(nextOnline) || !Number.isFinite(nextOffline) || !Number.isFinite(nextWeight)) return null;
 
         const currentWeight = Number(row.total_weight_grams ?? 0);
         const changed =
@@ -117,13 +118,49 @@ export default function InventoryCycleCountPage() {
       .filter((e): e is NonNullable<typeof e> => !!e);
   }, [inputs, variants]);
 
+  const changedVariantIds = useMemo(
+    () => new Set(changedEntries.map((e) => e.variantId)),
+    [changedEntries]
+  );
+
+  const filteredVariants = useMemo(() => {
+    let result = variants;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      result = result.filter(
+        (r) =>
+          r.product_name.toLowerCase().includes(q) ||
+          (r.size ?? "").toLowerCase().includes(q)
+      );
+    }
+    if (showChangedOnly) {
+      result = result.filter((r) => changedVariantIds.has(r.variant_id));
+    }
+    return result;
+  }, [variants, search, showChangedOnly, changedVariantIds]);
+
+  // Build a map from variantId → preview diff for inline display
+  const previewMap = useMemo(() => {
+    const m: Record<string, PreviewDiff> = {};
+    for (const d of preview) m[d.variantId] = d;
+    return m;
+  }, [preview]);
+
+  const updateInput = (variantId: string, field: keyof CountInput, value: string) => {
+    setInputs((prev) => ({
+      ...prev,
+      [variantId]: { ...prev[variantId], [field]: value },
+    }));
+    // Clear preview when inputs change
+    if (field !== "note") setPreview([]);
+  };
+
   const previewChanges = async () => {
     if (changedEntries.length === 0) {
       toast.message("Өөрчлөлт алга байна");
       setPreview([]);
       return;
     }
-
     setBusy(true);
     try {
       const res = await fetch("/api/admin/inventory/cycle-count", {
@@ -134,7 +171,7 @@ export default function InventoryCycleCountPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Preview алдаа");
       setPreview((data?.diffs ?? []) as PreviewDiff[]);
-      toast.success(`Preview бэлэн: ${data?.summary?.changedRows ?? 0} мөр`);
+      toast.success(`Preview бэлэн: ${data?.summary?.changedRows ?? 0} мөр өөрчлөгдөнө`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Preview алдаа");
     } finally {
@@ -147,11 +184,9 @@ export default function InventoryCycleCountPage() {
       toast.message("Өөрчлөлт алга байна");
       return;
     }
-
-    if (!confirm(`${changedEntries.length} мөрийг reconcile хийх үү?`)) {
+    if (!confirm(`${changedEntries.length} мөрийн нөөцийг тулгаж засварлах уу? Энэ үйлдлийг буцаах боломжгүй.`)) {
       return;
     }
-
     setBusy(true);
     try {
       const res = await fetch("/api/admin/inventory/cycle-count", {
@@ -161,7 +196,7 @@ export default function InventoryCycleCountPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Apply алдаа");
-      toast.success(`Амжилттай: ${data?.applied ?? 0} мөр`);
+      toast.success(`Амжилттай: ${data?.applied ?? 0} мөр тулгагдлаа`);
       window.location.reload();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Apply алдаа");
@@ -174,167 +209,224 @@ export default function InventoryCycleCountPage() {
     return (
       <div className="py-16 text-center">
         <Loader2 className="h-8 w-8 animate-spin mx-auto" />
+        <p className="text-sm text-muted-foreground mt-3">Тооллогын мэдээлэл ачаалж байна...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">Cycle Count Reconcile</h1>
+        <h1 className="text-2xl font-bold">Нөөцийн тооллого</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Бодит тооллогоо системийн үлдэгдэлтэй тулгаж, зөрүүг засварлана.
+          Бодит агуулахын тоог оруулна уу. Системийн үлдэгдэлтэй тулгаж зөрүүг засварлана.
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Тохируулга</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          <Button onClick={previewChanges} disabled={busy} variant="outline">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Preview
-          </Button>
-          <Button onClick={applyChanges} disabled={busy}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Apply Reconcile
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Өөрчлөгдсөн мөр: {changedEntries.length}
-          </span>
-        </CardContent>
-      </Card>
+      {/* Sticky action bar */}
+      <div className="sticky top-2 z-20">
+        <Card className={`shadow-md ${changedEntries.length > 0 ? "border-primary" : ""}`}>
+          <CardContent className="py-3 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Өөрчлөгдсөн:</span>
+              <Badge variant={changedEntries.length > 0 ? "default" : "secondary"}>
+                {changedEntries.length} мөр
+              </Badge>
+            </div>
 
-      {preview.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Preview ({preview.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            {preview.slice(0, 15).map((p) => (
-              <div key={p.variantId} className="flex justify-between border-b py-1">
-                <span className="font-mono text-xs">{p.variantId}</span>
-                <span>
-                  Δ ширхэг: {p.quantityDelta} | Δ жин: {p.weightDelta.toFixed(3)} гр
-                </span>
+            <div className="flex items-center gap-2 ml-auto flex-wrap">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  className="pl-9 h-9 w-[180px]"
+                  placeholder="Хайх..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
               </div>
-            ))}
+              <Button
+                size="sm"
+                variant={showChangedOnly ? "default" : "outline"}
+                className="h-9"
+                onClick={() => setShowChangedOnly(!showChangedOnly)}
+              >
+                <ListFilter className="mr-1 h-4 w-4" />
+                Зөвхөн өөрчилсөн
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9"
+                onClick={previewChanges}
+                disabled={busy || changedEntries.length === 0}
+              >
+                {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Eye className="mr-1 h-4 w-4" />}
+                Урьдчилан харах
+              </Button>
+              <Button
+                size="sm"
+                className="h-9"
+                onClick={applyChanges}
+                disabled={busy || changedEntries.length === 0}
+              >
+                {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-1 h-4 w-4" />}
+                Хадгалах
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Preview inline summary */}
+      {preview.length > 0 && (
+        <Card className="border-emerald-300 bg-emerald-50/40">
+          <CardHeader className="pb-2 pt-3">
+            <CardTitle className="text-sm text-emerald-800">
+              Урьдчилсан харагдац — {preview.length} мөр өөрчлөгдөнө
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm space-y-1 pb-3">
+            {preview.slice(0, 10).map((p) => {
+              const row = variants.find((v) => v.variant_id === p.variantId);
+              return (
+                <div key={p.variantId} className="flex justify-between border-b last:border-0 py-1 gap-4">
+                  <span className="truncate text-xs">
+                    {row?.product_name ?? p.variantId} {row?.size ? `(${row.size})` : ""}
+                  </span>
+                  <span className="shrink-0 text-xs space-x-3">
+                    <span>Ширхэг: <DeltaBadge delta={p.quantityDelta} /></span>
+                    <span>Жин: <DeltaBadge delta={Number(p.weightDelta.toFixed(3))} /></span>
+                  </span>
+                </div>
+              );
+            })}
+            {preview.length > 10 && (
+              <p className="text-xs text-muted-foreground">…болон {preview.length - 10} бусад мөр</p>
+            )}
           </CardContent>
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Бодит тооллого оруулах</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40">
-                <tr>
-                  <th className="text-left px-2 py-2">Бараа</th>
-                  <th className="text-right px-2 py-2">Онлайн</th>
-                  <th className="text-right px-2 py-2">Reserved</th>
-                  <th className="text-right px-2 py-2">Оффлайн</th>
-                  <th className="text-right px-2 py-2">Жин</th>
-                  <th className="text-right px-2 py-2">Тоолсон онлайн</th>
-                  <th className="text-right px-2 py-2">Тоолсон оффлайн</th>
-                  <th className="text-right px-2 py-2">Тоолсон жин</th>
-                  <th className="text-left px-2 py-2">Тайлбар</th>
-                </tr>
-              </thead>
-              <tbody>
-                {variants.map((row) => {
-                  const input = inputs[row.variant_id];
-                  if (!input) return null;
-                  return (
-                    <tr key={row.variant_id} className="border-t">
-                      <td className="px-2 py-2 min-w-[220px]">
-                        <div className="font-medium">{row.product_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {row.size || "-"} / {row.purity_label || row.purity_value || "-"}
-                        </div>
-                      </td>
-                      <td className="px-2 py-2 text-right">{row.online_stock}</td>
-                      <td className="px-2 py-2 text-right">{row.reserved_online_stock}</td>
-                      <td className="px-2 py-2 text-right">{row.offline_stock}</td>
-                      <td className="px-2 py-2 text-right">{formatWeight(row.total_weight_grams)}</td>
-                      <td className="px-2 py-2 w-[120px]">
-                        <Label className="sr-only">online</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={input.online}
-                          onChange={(e) =>
-                            setInputs((prev) => ({
-                              ...prev,
-                              [row.variant_id]: {
-                                ...prev[row.variant_id],
-                                online: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-2 w-[120px]">
-                        <Label className="sr-only">offline</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={input.offline}
-                          onChange={(e) =>
-                            setInputs((prev) => ({
-                              ...prev,
-                              [row.variant_id]: {
-                                ...prev[row.variant_id],
-                                offline: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-2 w-[120px]">
-                        <Label className="sr-only">weight</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          step="0.001"
-                          value={input.weight}
-                          onChange={(e) =>
-                            setInputs((prev) => ({
-                              ...prev,
-                              [row.variant_id]: {
-                                ...prev[row.variant_id],
-                                weight: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </td>
-                      <td className="px-2 py-2 min-w-[200px]">
-                        <Input
-                          value={input.note}
-                          placeholder="Жишээ: агуулах тооллого"
-                          onChange={(e) =>
-                            setInputs((prev) => ({
-                              ...prev,
-                              [row.variant_id]: {
-                                ...prev[row.variant_id],
-                                note: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Table */}
+      {filteredVariants.length === 0 ? (
+        <Card>
+          <CardContent className="text-center py-12 text-muted-foreground">
+            {showChangedOnly
+              ? "Өөрчлөлт оруулсан мөр байхгүй байна"
+              : search
+              ? "Тохирох бараа олдсонгүй"
+              : "Бараа байхгүй байна"}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50 border-b">
+                  <tr>
+                    <th className="text-left px-3 py-2.5 font-medium">Бараа / Хэмжээ</th>
+                    <th className="text-right px-3 py-2.5 font-medium">Систем<br/><span className="font-normal text-[11px] text-muted-foreground">онлайн / оффлайн</span></th>
+                    <th className="text-right px-3 py-2.5 font-medium">Reserved</th>
+                    <th className="text-right px-3 py-2.5 font-medium">Систем жин (гр)</th>
+                    <th className="px-3 py-2.5 font-medium text-primary">Тоолсон онлайн</th>
+                    <th className="px-3 py-2.5 font-medium text-primary">Тоолсон оффлайн</th>
+                    <th className="px-3 py-2.5 font-medium text-primary">Тоолсон жин (гр)</th>
+                    <th className="px-3 py-2.5 font-medium text-muted-foreground">Зөрүү</th>
+                    <th className="px-3 py-2.5 font-medium">Тайлбар</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filteredVariants.map((row) => {
+                    const input = inputs[row.variant_id];
+                    if (!input) return null;
+                    const isRowChanged = changedVariantIds.has(row.variant_id);
+                    const diff = previewMap[row.variant_id];
+                    const nextOnline = Number(input.online);
+                    const nextOffline = Number(input.offline);
+                    const onlineDelta = Number.isFinite(nextOnline) ? nextOnline - row.online_stock : 0;
+                    const offlineDelta = Number.isFinite(nextOffline) ? nextOffline - row.offline_stock : 0;
+                    const totalDelta = onlineDelta + offlineDelta;
+
+                    return (
+                      <tr
+                        key={row.variant_id}
+                        className={isRowChanged ? "bg-primary/5" : ""}
+                      >
+                        <td className="px-3 py-2 min-w-[200px]">
+                          <div className="font-medium text-xs leading-tight">{row.product_name}</div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {[row.size, row.purity_label ?? (row.purity_value ? `${row.purity_value}%` : null)].filter(Boolean).join(" · ") || "—"}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-right text-xs whitespace-nowrap">
+                          <span className="font-medium">{row.online_stock}</span>
+                          <span className="text-muted-foreground"> / {row.offline_stock}</span>
+                        </td>
+                        <td className="px-3 py-2 text-right text-xs text-muted-foreground">{row.reserved_online_stock}</td>
+                        <td className="px-3 py-2 text-right text-xs">{formatWeight(row.total_weight_grams)}</td>
+                        <td className="px-3 py-2 w-[110px]">
+                          <Input
+                            type="number"
+                            min={0}
+                            value={input.online}
+                            onChange={(e) => updateInput(row.variant_id, "online", e.target.value)}
+                            className="h-8 text-center text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2 w-[110px]">
+                          <Input
+                            type="number"
+                            min={0}
+                            value={input.offline}
+                            onChange={(e) => updateInput(row.variant_id, "offline", e.target.value)}
+                            className="h-8 text-center text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2 w-[120px]">
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.001"
+                            value={input.weight}
+                            onChange={(e) => updateInput(row.variant_id, "weight", e.target.value)}
+                            className="h-8 text-center text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-center text-xs whitespace-nowrap">
+                          {isRowChanged ? (
+                            <div className="space-y-0.5">
+                              {diff ? (
+                                <>
+                                  <div><DeltaBadge delta={diff.quantityDelta} /> ш</div>
+                                  {diff.weightDelta !== 0 && <div><DeltaBadge delta={Number(diff.weightDelta.toFixed(3))} /> гр</div>}
+                                </>
+                              ) : (
+                                <DeltaBadge delta={totalDelta} />
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 min-w-[160px]">
+                          <Input
+                            value={input.note}
+                            placeholder="Жишээ: агуулах тооллого"
+                            onChange={(e) => updateInput(row.variant_id, "note", e.target.value)}
+                            className="h-8 text-sm"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

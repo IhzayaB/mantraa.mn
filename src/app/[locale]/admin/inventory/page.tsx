@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { redirect } from "next/navigation";
 import { FilterPresetsClient } from "./filter-presets-client";
+import { RefreshButton } from "./refresh-button";
 
 export const dynamic = "force-dynamic";
 
@@ -359,6 +360,13 @@ export default async function InventoryPage({
   const totalMarginValue = totalSaleValue - totalCostValue;
   const marginPercent = totalSaleValue > 0 ? (totalMarginValue / totalSaleValue) * 100 : null;
 
+  const fetchedAt = new Intl.DateTimeFormat("mn-MN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+
   const currentFilters = {
     q: rawQuery,
     type: inventoryTypeFilter,
@@ -370,10 +378,15 @@ export default async function InventoryPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Агуулахын нөөц</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Жин болон ширхэгээр хянах нөөцийн хяналт. Онлайн болон оффлайн нөөцийг тусад нь харуулна.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-bold">Агуулахын нөөц</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Жин болон ширхэгээр хянах нөөцийн хяналт. Онлайн болон оффлайн нөөцийг тусад нь харуулна.
+            </p>
+          </div>
+          <RefreshButton fetchedAt={fetchedAt} />
+        </div>
         {canManageInventory ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <Link

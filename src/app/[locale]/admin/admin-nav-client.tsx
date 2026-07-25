@@ -9,6 +9,8 @@ import {
   Tags,
   Ticket,
   Warehouse,
+  BarChart3,
+  ClipboardList,
   Users,
   Settings,
   Activity,
@@ -21,6 +23,8 @@ const iconMap = {
   Tags,
   Ticket,
   Warehouse,
+  BarChart3,
+  ClipboardList,
   Users,
   Settings,
   Activity,
@@ -31,6 +35,7 @@ interface NavItem {
   label: string;
   icon: keyof typeof iconMap;
   exact?: boolean;
+  badge?: number;
 }
 
 export function AdminNavClient({ items }: { items: NavItem[] }) {
@@ -40,7 +45,7 @@ export function AdminNavClient({ items }: { items: NavItem[] }) {
   const cleanPath = pathname.replace(/^\/mn/, "") || "/";
 
   return (
-    <nav className="flex gap-0.5 sm:gap-1 overflow-x-auto scrollbar-hide -mr-3 sm:mr-0 pr-3 sm:pr-0">
+    <nav className="flex gap-0.5 overflow-x-auto scrollbar-hide -mr-3 pr-3 sm:mr-0 sm:pr-0">
       {items.map((item) => {
         const Icon = iconMap[item.icon];
         const isActive = item.exact
@@ -51,14 +56,25 @@ export function AdminNavClient({ items }: { items: NavItem[] }) {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-sm font-medium whitespace-nowrap transition-colors ${
+            className={`relative flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-medium whitespace-nowrap transition-colors ${
               isActive
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-secondary"
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline">{item.label}</span>
+            <span>{item.label}</span>
+            {item.badge != null && item.badge > 0 && (
+              <span
+                className={`ml-0.5 inline-flex items-center justify-center rounded-full text-[9px] font-bold px-1 min-w-[14px] h-[14px] ${
+                  isActive
+                    ? "bg-white/30 text-white"
+                    : "bg-rose-500 text-white"
+                }`}
+              >
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            )}
           </Link>
         );
       })}
