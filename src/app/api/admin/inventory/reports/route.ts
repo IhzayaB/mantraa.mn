@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, sqlRows } from "@/lib/db";
 import { sql } from "drizzle-orm";
 
 function toPositiveInt(value: string | null, fallback: number): number {
@@ -99,9 +99,9 @@ export async function GET(req: NextRequest) {
     } | null = null;
 
     if (valuationPricePerGram !== null) {
-      const channelRows = stockChannelSummary.rows as Array<{
+      const channelRows = sqlRows<{
         total_weight_grams: string | number | null;
-      }>;
+      }>(stockChannelSummary);
       const totalWeight = Number(channelRows[0]?.total_weight_grams ?? 0);
       const estimatedValue = Number((totalWeight * valuationPricePerGram).toFixed(2));
       valuation = {
@@ -114,9 +114,9 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({
-      stockByMaterialPurity: stockByMaterialPurity.rows,
-      stockChannelSummary: stockChannelSummary.rows[0] ?? null,
-      movementHistory: movementHistory.rows,
+      stockByMaterialPurity: sqlRows(stockByMaterialPurity),
+      stockChannelSummary: sqlRows(stockChannelSummary)[0] ?? null,
+      movementHistory: sqlRows(movementHistory),
       meta: {
         days,
         movementLimit,

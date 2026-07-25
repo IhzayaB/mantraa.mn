@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, sqlRows } from "@/lib/db";
 import { inventoryMovements, productVariants } from "@/lib/db/schema";
 import { eq, inArray, sql } from "drizzle-orm";
 import { logAudit } from "@/lib/audit";
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
     `);
 
     return NextResponse.json({
-      variants: result.rows,
+      variants: sqlRows(result),
       limit,
     });
   } catch (error) {

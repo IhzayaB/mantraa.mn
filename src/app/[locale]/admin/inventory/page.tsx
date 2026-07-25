@@ -1,4 +1,4 @@
-import { db } from "@/lib/db";
+import { db, sqlRows } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { Link } from "@/i18n/routing";
 import { auth } from "@/lib/auth";
@@ -303,8 +303,7 @@ export default async function InventoryPage({
     `),
   ]);
 
-  const summary = (summaryResult.rows?.[0] ?? null) as
-    | {
+  const summary = (sqlRows<{
         online_quantity: number | string | null;
         offline_quantity: number | string | null;
         total_quantity: number | string | null;
@@ -313,19 +312,18 @@ export default async function InventoryPage({
         total_cost_value: number | string | null;
         product_count: number | string | null;
         offline_only_product_count: number | string | null;
-      }
-    | null;
+      }>(summaryResult)[0] ?? null);
 
-  const byMaterial = byMaterialResult.rows as Array<{
+  const byMaterial = sqlRows<{
     material: string | null;
     inventory_type: string | null;
     purity_value: number | null;
     purity_label: string | null;
     total_quantity: number | string | null;
     total_weight_grams: number | string | null;
-  }>;
+  }>(byMaterialResult);
 
-  const movements = movementsResult.rows as Array<{
+  const movements = sqlRows<{
     id: string;
     movement_type: string;
     quantity_delta: number | string;
@@ -336,9 +334,9 @@ export default async function InventoryPage({
     product_name: string;
     purity_value: number | null;
     purity_label: string | null;
-  }>;
+  }>(movementsResult);
 
-  const lowStock = lowStockResult.rows as Array<{
+  const lowStock = sqlRows<{
     id: string;
     product_id: string;
     product_name: string;
@@ -353,7 +351,7 @@ export default async function InventoryPage({
     total_weight_grams: number | string | null;
     purity_value: number | null;
     purity_label: string | null;
-  }>;
+  }>(lowStockResult);
 
   const criticalStock = lowStock.filter((row) => Number(row.total_stock ?? 0) <= 5).slice(0, 15);
   const totalSaleValue = Number(summary?.total_sale_value ?? 0);
