@@ -9,5 +9,10 @@ export default async function ActivityPage() {
     limit: 50,
   });
 
-  return <ActivityClient initialLogs={logs} initialHasMore={logs.length === 50} />;
+  const initialLogs = logs.map((log) => ({
+    ...log,
+    createdAt: log.createdAt.toISOString(),
+  }));
+
+  return <ActivityClient initialLogs={initialLogs} initialHasMore={logs.length === 50} />;
 }

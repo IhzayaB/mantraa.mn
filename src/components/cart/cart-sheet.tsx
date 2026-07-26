@@ -55,7 +55,6 @@ export function CartSheet({ children }: CartSheetProps) {
                 <CartItemRow
                   key={`${item.productId}-${item.variantId}`}
                   item={item}
-                  locale="mn"
                 />
               ))}
             </div>

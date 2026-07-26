@@ -14,6 +14,7 @@ import { useCartStore } from "@/store/cart";
 import { useEffect, useState, useRef, lazy, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
+import { canAccessAdminPanel } from "@/lib/admin-permissions";
 
 const CartSheet = lazy(() => import("@/components/cart/cart-sheet").then(m => ({ default: m.CartSheet })));
 const SearchOverlay = lazy(() => import("@/components/search-overlay").then(m => ({ default: m.SearchOverlay })));
@@ -42,7 +43,7 @@ export function Header() {
   }, [totalItems, mounted]);
 
   const { data: session } = useSession();
-  const isAdmin = session?.user?.role === "admin";
+  const isAdmin = canAccessAdminPanel(session ?? null);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[var(--border)]/70 bg-[linear-gradient(180deg,rgba(250,250,248,0.98),rgba(250,250,248,0.9))] backdrop-blur supports-[backdrop-filter]:bg-[var(--ivory)]/70 safe-top">

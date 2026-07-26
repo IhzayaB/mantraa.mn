@@ -1,4 +1,14 @@
-import type { Session } from "next-auth";
+type SessionLike = {
+  user?: unknown;
+} | null;
+
+function getRoleFromUser(user: unknown): string {
+  if (!user || typeof user !== "object") return "";
+  if (!("role" in user)) return "";
+
+  const role = (user as { role?: unknown }).role;
+  return typeof role === "string" ? role.trim() : "";
+}
 
 export type AdminPermission =
   | "dashboard.read"
@@ -79,8 +89,8 @@ const ROLE_PERMISSIONS: Record<string, AdminPermission[]> = {
   ],
 };
 
-export function getRoleFromSession(session: Session | null): string {
-  return String(session?.user?.role || "").trim();
+export function getRoleFromSession(session: SessionLike): string {
+  return getRoleFromUser(session?.user);
 }
 
 export function isAdminRole(role: string): boolean {
@@ -88,12 +98,12 @@ export function isAdminRole(role: string): boolean {
   return role === "admin" || role.startsWith("admin_");
 }
 
-export function canAccessAdminPanel(session: Session | null): boolean {
+export function canAccessAdminPanel(session: SessionLike): boolean {
   return isAdminRole(getRoleFromSession(session));
 }
 
 export function hasAdminPermission(
-  session: Session | null,
+  session: SessionLike,
   permission: AdminPermission
 ): boolean {
   const role = getRoleFromSession(session);

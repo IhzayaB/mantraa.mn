@@ -3,7 +3,8 @@
 import { SessionProvider } from "next-auth/react";
 import { useEffect, startTransition } from "react";
 import { useCartStore } from "@/store/cart";
-import type { Session } from "next-auth";
+
+type ProviderSession = React.ComponentProps<typeof SessionProvider>["session"];
 
 function ShippingSettingsLoader() {
   const fetchShippingSettings = useCartStore((s) => s.fetchShippingSettings);
@@ -42,7 +43,7 @@ export function Providers({
   session,
 }: {
   children: React.ReactNode;
-  session?: Session | null;
+  session?: ProviderSession;
 }) {
   return (
     <SessionProvider session={session ?? undefined}>

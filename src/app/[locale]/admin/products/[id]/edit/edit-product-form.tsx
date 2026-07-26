@@ -89,15 +89,15 @@ interface EditProductPageProps {
     compareAtPrice?: string | null;
     material?: string | null;
     materialMn?: string | null;
-    featured?: boolean;
-    active?: boolean;
+    featured?: boolean | null;
+    active?: boolean | null;
     categoryId?: string | null;
-    isOnline?: boolean;
+    isOnline?: boolean | null;
     inventoryType?: string;
-    trackByWeight?: boolean;
-    hasColorCategory?: boolean;
-    colorOptions?: string[] | null;
-    images?: string[] | null;
+    trackByWeight?: boolean | null;
+    hasColorCategory?: boolean | null;
+    colorOptions?: unknown;
+    images?: unknown;
     variants?: Array<{
       id: string;
       size?: string | null;
@@ -122,7 +122,11 @@ export default function EditProductPage({ productId, initialProduct, initialCate
   const [fetching] = useState(false);
   const [uploading, setUploading] = useState(false);
   const p = initialProduct;
-  const [images, setImages] = useState<string[]>(p.images ?? []);
+  const [images, setImages] = useState<string[]>(
+    Array.isArray(p.images)
+      ? p.images.filter((img): img is string => typeof img === "string")
+      : []
+  );
   const [categories] = useState<Category[]>(initialCategories);
 
   const mappedVariants = (p.variants ?? []).map((v) => ({

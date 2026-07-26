@@ -26,9 +26,14 @@ export default async function CustomersPage() {
     .orderBy(desc(users.createdAt))
     .limit(500);
 
+  const initialCustomers = customerList.map((customer) => ({
+    ...customer,
+    createdAt: customer.createdAt.toISOString(),
+  }));
+
   return (
     <CustomersClient
-      initialCustomers={customerList}
+      initialCustomers={initialCustomers}
       currentUserId={session?.user?.id ?? null}
     />
   );
