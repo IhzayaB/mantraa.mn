@@ -166,10 +166,19 @@ export async function POST(req: NextRequest) {
     };
 
     if (!apply) {
+      // Surface reservation violations early so the caller sees them before apply.
+      const warnings = changed
+        .filter((d) => d.nextOnline < d.reservedOnlineStock)
+        .map((d) => ({
+          variantId: d.variantId,
+          reason: `reserved-ээс бага онлайн нөөц: reserved ${d.reservedOnlineStock}, counted online ${d.nextOnline}`,
+        }));
+
       return NextResponse.json({
         preview: true,
         summary,
         diffs: changed,
+        ...(warnings.length > 0 ? { warnings } : {}),
       });
     }
 

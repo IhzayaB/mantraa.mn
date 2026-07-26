@@ -42,6 +42,7 @@ const productsTable = {
 };
 
 vi.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
+vi.mock("@/lib/audit", () => ({ logAudit: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("@/lib/db", () => ({
   db: {
@@ -135,7 +136,7 @@ describe("/api/admin/categories CRUD", () => {
     it("creates category and defaults priority to 0", async () => {
       mockCategoriesFindFirst.mockResolvedValue(null);
       mockInsertReturning.mockResolvedValue([
-        { id: "new-c", name: "Gold", nameMn: "Алт", slug: "gold", priority: 0 },
+        { id: "new-c", name: "Gold", nameMn: "Алт", slug: "gold", priority: 0, storefrontVisible: true },
       ]);
 
       const { POST } = await import("@/app/api/admin/categories/route");
@@ -150,7 +151,87 @@ describe("/api/admin/categories CRUD", () => {
           nameMn: "Алт",
           slug: "gold",
           priority: 0,
+          storefrontVisible: true,
         })
+      );
+    });
+
+    it("creates category with storefrontVisible: true when not provided", async () => {
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockInsertReturning.mockResolvedValue([
+        { id: "c2", name: "Rings", nameMn: "Бөгж", slug: "rings", priority: 0, storefrontVisible: true },
+      ]);
+
+      const { POST } = await import("@/app/api/admin/categories/route");
+      await POST(makeReq({ name: "Rings", nameMn: "Бөгж", slug: "rings" }));
+
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.objectContaining({ storefrontVisible: true })
+      );
+    });
+
+    it("creates category with storefrontVisible: false when explicitly set", async () => {
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockInsertReturning.mockResolvedValue([
+        { id: "c3", name: "Warehouse", nameMn: "Агуулах", slug: "warehouse", priority: 0, storefrontVisible: false },
+      ]);
+
+      const { POST } = await import("@/app/api/admin/categories/route");
+      await POST(makeReq({ name: "Warehouse", nameMn: "Агуулах", slug: "warehouse", storefrontVisible: false }));
+
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.objectContaining({ storefrontVisible: false })
+      );
+    });
+
+    it("storefrontVisible: null does NOT override existing value (treated as not-provided)", async () => {
+      // After fix: only an explicit boolean overrides storefrontVisible in PATCH.
+      // null/undefined → field omitted from DB update → existing DB value preserved.
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockCategoriesUpdateReturning.mockResolvedValue([{ id: "c4", name: "X", nameMn: "X", slug: "x", storefrontVisible: false }]);
+
+      const { PATCH } = await import("@/app/api/admin/categories/route");
+      await PATCH(makeReq({ id: "c4", name: "X", nameMn: "X", slug: "x", storefrontVisible: null }));
+
+      // storefrontVisible should NOT appear in the set payload when null
+      const setArg = mockCategoriesUpdateSet.mock.calls[0][0];
+      expect(Object.prototype.hasOwnProperty.call(setArg, "storefrontVisible")).toBe(false);
+    });
+
+    it("coerces empty description string to null", async () => {
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockInsertReturning.mockResolvedValue([{ id: "c5", name: "A", nameMn: "Б", slug: "ab", description: null }]);
+
+      const { POST } = await import("@/app/api/admin/categories/route");
+      await POST(makeReq({ name: "A", nameMn: "Б", slug: "ab", description: "" }));
+
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.objectContaining({ description: null })
+      );
+    });
+
+    it("returns 400 when name is empty string", async () => {
+      const { POST } = await import("@/app/api/admin/categories/route");
+      const res = await POST(makeReq({ name: "", nameMn: "Б", slug: "a" }));
+      expect(res.status).toBe(400);
+    });
+
+    it("returns 400 when slug is empty string", async () => {
+      const { POST } = await import("@/app/api/admin/categories/route");
+      const res = await POST(makeReq({ name: "A", nameMn: "Б", slug: "" }));
+      expect(res.status).toBe(400);
+    });
+
+    it("preserves numeric priority as-is (float not rounded)", async () => {
+      // Documents that priority: 1.7 is stored as float — DB may cast to int, but API does not round
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockInsertReturning.mockResolvedValue([{ id: "c6", name: "A", nameMn: "Б", slug: "a", priority: 1 }]);
+
+      const { POST } = await import("@/app/api/admin/categories/route");
+      await POST(makeReq({ name: "A", nameMn: "Б", slug: "a", priority: 1.7 }));
+
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.objectContaining({ priority: 1.7 })
       );
     });
   });
@@ -185,7 +266,7 @@ describe("/api/admin/categories CRUD", () => {
     it("updates category and returns payload", async () => {
       mockCategoriesFindFirst.mockResolvedValue(null);
       mockCategoriesUpdateReturning.mockResolvedValue([
-        { id: "c1", name: "Gold", nameMn: "Алт", slug: "gold" },
+        { id: "c1", name: "Gold", nameMn: "Алт", slug: "gold", storefrontVisible: true },
       ]);
 
       const { PATCH } = await import("@/app/api/admin/categories/route");
@@ -199,6 +280,46 @@ describe("/api/admin/categories CRUD", () => {
       expect(mockCategoriesUpdateSet).toHaveBeenCalledWith(
         expect.objectContaining({ name: "Gold", nameMn: "Алт", slug: "gold" })
       );
+      // storefrontVisible not in request body → should not appear in set payload
+      const setArg = mockCategoriesUpdateSet.mock.calls[0][0];
+      expect(Object.prototype.hasOwnProperty.call(setArg, "storefrontVisible")).toBe(false);
+    });
+
+    it("updates storefrontVisible to false (warehouse-only)", async () => {
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockCategoriesUpdateReturning.mockResolvedValue([
+        { id: "c1", name: "Parts", nameMn: "Эд анги", slug: "parts", storefrontVisible: false },
+      ]);
+
+      const { PATCH } = await import("@/app/api/admin/categories/route");
+      const res = await PATCH(
+        makeReq({ id: "c1", name: "Parts", nameMn: "Эд анги", slug: "parts", storefrontVisible: false })
+      );
+
+      expect(res.status).toBe(200);
+      expect(mockCategoriesUpdateSet).toHaveBeenCalledWith(
+        expect.objectContaining({ storefrontVisible: false })
+      );
+    });
+
+    it("omitting storefrontVisible in PATCH does not override existing value", async () => {
+      // Key regression guard: a warehouse-only category updated by name only
+      // must not have storefrontVisible silently flipped to true.
+      mockCategoriesFindFirst.mockResolvedValue(null);
+      mockCategoriesUpdateReturning.mockResolvedValue([{ id: "c1", name: "New Name", nameMn: "Шинэ нэр", slug: "a", storefrontVisible: false }]);
+
+      const { PATCH } = await import("@/app/api/admin/categories/route");
+      // No storefrontVisible in body
+      await PATCH(makeReq({ id: "c1", name: "New Name", nameMn: "Шинэ нэр", slug: "a" }));
+
+      const setArg = mockCategoriesUpdateSet.mock.calls[0][0];
+      expect(Object.prototype.hasOwnProperty.call(setArg, "storefrontVisible")).toBe(false);
+    });
+
+    it("returns 400 when id is missing in PATCH", async () => {
+      const { PATCH } = await import("@/app/api/admin/categories/route");
+      const res = await PATCH(makeReq({ name: "A", nameMn: "Б", slug: "a" }));
+      expect(res.status).toBe(400);
     });
   });
 

@@ -114,7 +114,10 @@ export async function PATCH(req: NextRequest) {
         descriptionMn: descriptionMn || null,
         image: image || null,
         priority: typeof priority === "number" ? priority : 0,
-        storefrontVisible: storefrontVisible !== false,
+        // Only override storefrontVisible when explicitly provided as a boolean.
+        // Without this guard, omitting the field in a partial update silently
+        // re-enables storefront visibility on warehouse-only categories.
+        ...(typeof storefrontVisible === "boolean" ? { storefrontVisible } : {}),
       })
       .where(eq(categories.id, id))
       .returning();
