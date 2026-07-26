@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2, Save, Search, AlertTriangle, RotateCcw } from "lucide-react";
+import { Loader2, Save, Search, AlertTriangle, RotateCcw, Package, FileDown, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { hasAdminPermission } from "@/lib/admin-permissions";
@@ -475,324 +475,310 @@ export default function StockClient({
     );
   }
 
+  const totalVariants = products.reduce((s, p) => s + p.variants.length, 0);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 pb-32">
+      {/* Import preview dialog */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden p-0" showCloseButton={false}>
-          <DialogHeader className="px-4 pt-4">
+          <DialogHeader className="px-5 pt-5">
             <DialogTitle>Excel импорт шалгах</DialogTitle>
             <DialogDescription>
-              Доорх мөрүүдээс зөвхөн &quot;Бэлэн&quot; төлөвтэй мөрийг баталгаажуулсны дараа нөөцийн өөрчлөлтөд нэмнэ.
+              Зөвхөн &quot;Бэлэн&quot; төлөвтэй мөрүүдийг нөөцийн өөрчлөлтөд нэмнэ.
             </DialogDescription>
           </DialogHeader>
-
-          <div className="px-4 pb-2 text-xs text-muted-foreground">
-            Нийт: {previewRows.length} | Бэлэн: {previewRows.filter((r) => r.status === "ready").length} | Алгассан: {previewRows.filter((r) => r.status === "skipped").length} | Алдаатай: {previewRows.filter((r) => r.status === "invalid").length}
+          <div className="px-5 pb-2 flex gap-4 text-xs">
+            <span className="text-muted-foreground">Нийт: <strong>{previewRows.length}</strong></span>
+            <span className="text-emerald-700">Бэлэн: <strong>{previewRows.filter((r) => r.status === "ready").length}</strong></span>
+            <span className="text-amber-700">Алгассан: <strong>{previewRows.filter((r) => r.status === "skipped").length}</strong></span>
+            <span className="text-rose-700">Алдаатай: <strong>{previewRows.filter((r) => r.status === "invalid").length}</strong></span>
           </div>
-
-          <div className="overflow-auto px-4 pb-4">
+          <div className="overflow-auto px-5 pb-5">
             <table className="w-full text-xs">
               <thead className="bg-muted/40 sticky top-0">
                 <tr>
-                  <th className="text-left px-2 py-2">Мөр</th>
-                  <th className="text-left px-2 py-2">Төлөв</th>
-                  <th className="text-left px-2 py-2">Бараа</th>
-                  <th className="text-left px-2 py-2">SKU/ID</th>
-                  <th className="text-right px-2 py-2">Вэб</th>
-                  <th className="text-right px-2 py-2">Дэлгүүр</th>
-                  <th className="text-left px-2 py-2">Тайлбар</th>
+                  <th className="text-left px-2 py-2 font-medium">Мөр</th>
+                  <th className="text-left px-2 py-2 font-medium">Төлөв</th>
+                  <th className="text-left px-2 py-2 font-medium">Бараа</th>
+                  <th className="text-left px-2 py-2 font-medium">SKU/ID</th>
+                  <th className="text-right px-2 py-2 font-medium">Вэб</th>
+                  <th className="text-right px-2 py-2 font-medium">Дэлгүүр</th>
+                  <th className="text-left px-2 py-2 font-medium">Тайлбар</th>
                 </tr>
               </thead>
               <tbody>
                 {previewRows.map((row) => (
                   <tr key={`${row.rowNumber}-${row.variantId}-${row.sku}`} className="border-t align-top">
-                    <td className="px-2 py-1.5">{row.rowNumber}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground">{row.rowNumber}</td>
                     <td className="px-2 py-1.5">
-                      <span
-                        className={`inline-flex rounded px-1.5 py-0.5 ${
-                          row.status === "ready"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : row.status === "skipped"
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-rose-100 text-rose-700"
-                        }`}
-                      >
-                        {row.status === "ready"
-                          ? "Бэлэн"
-                          : row.status === "skipped"
-                          ? "Алгассан"
-                          : "Алдаа"}
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        row.status === "ready" ? "bg-emerald-100 text-emerald-700" :
+                        row.status === "skipped" ? "bg-amber-100 text-amber-700" :
+                        "bg-rose-100 text-rose-700"}`}>
+                        {row.status === "ready" ? "Бэлэн" : row.status === "skipped" ? "Алгассан" : "Алдаа"}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5">{row.productName}</td>
-                    <td className="px-2 py-1.5 text-muted-foreground">{row.sku || row.variantId || "-"}</td>
-                    <td className="px-2 py-1.5 text-right">{row.online ?? "-"}</td>
-                    <td className="px-2 py-1.5 text-right">{row.offline ?? "-"}</td>
+                    <td className="px-2 py-1.5 font-medium">{row.productName}</td>
+                    <td className="px-2 py-1.5 text-muted-foreground font-mono text-[11px]">{row.sku || row.variantId || "-"}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{row.online ?? "-"}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{row.offline ?? "-"}</td>
                     <td className="px-2 py-1.5 text-muted-foreground">{row.message}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setPreviewOpen(false);
-                setPendingImported({});
-                setPreviewRows([]);
-                setPendingReason(null);
-                setPendingNote(null);
-              }}
-            >
+          <DialogFooter className="px-5 pb-5">
+            <Button type="button" variant="outline" onClick={() => { setPreviewOpen(false); setPendingImported({}); setPreviewRows([]); setPendingReason(null); setPendingNote(null); }}>
               Цуцлах
             </Button>
-            <Button
-              type="button"
-              onClick={applyImportPreview}
-              disabled={Object.keys(pendingImported).length === 0}
-            >
-              Бэлэн мөрүүдийг нэмэх ({Object.keys(pendingImported).length})
+            <Button type="button" onClick={applyImportPreview} disabled={Object.keys(pendingImported).length === 0}>
+              Нэмэх ({Object.keys(pendingImported).length} мөр)
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold">Нөөцийн удирдлага</h1>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                className="pl-9 w-[200px]"
-                placeholder="Нэр, хэмжээ, SKU..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <Button
-              variant={showLowOnly ? "default" : "outline"}
-              size="sm"
-              className="h-10 shrink-0"
-              onClick={() => setShowLowOnly(!showLowOnly)}
-            >
-              <AlertTriangle className="mr-1 h-4 w-4" />
-              Бага нөөц ({lowStockCount})
-            </Button>
-          </div>
+      {/* Page header */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Нөөцийн удирдлага</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            {products.length} бараа · {totalVariants} хувилбар
+            {lowStockCount > 0 && (
+              <span className="ml-2 text-amber-600 font-medium">· {lowStockCount} бага нөөц</span>
+            )}
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Вэбийн нөөц нь сайтаар зарагдах үлдэгдэл, дэлгүүрийн нөөц нь салон дээрх үлдэгдэл. Захиалгад авсан тоо нь зөвхөн вэбийн нөөцөөс хасагдана.
-        </p>
 
-        {canWrite && (
-          <Card className="border-dashed">
-            <CardContent className="py-3 flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium whitespace-nowrap">Шалтгаан:</span>
-                <Select value={reason} onValueChange={(v) => { if (v) setReason(v); }}>
-                  <SelectTrigger className="h-9 w-[180px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {REASONS.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* Search + filter */}
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              className="pl-9 h-9 w-52"
+              placeholder="Нэр, хэмжээ, SKU..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Button
+            variant={showLowOnly ? "default" : "outline"}
+            size="sm"
+            className="h-9 shrink-0"
+            onClick={() => setShowLowOnly(!showLowOnly)}
+          >
+            <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
+            Бага нөөц {lowStockCount > 0 && <span className="ml-1 bg-amber-500 text-white rounded-full px-1.5 py-0.5 text-[10px] leading-none">{lowStockCount}</span>}
+          </Button>
+          {canWrite && (
+            <>
+              <input id="stock-import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImportFile} disabled={importing} />
+              <Button type="button" variant="outline" size="sm" className="h-9 shrink-0" disabled={importing} onClick={() => document.getElementById("stock-import-file")?.click()}>
+                {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                <span className="ml-1.5 hidden sm:inline">Импорт</span>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" className="h-9 shrink-0 text-muted-foreground" onClick={downloadImportTemplate}>
+                <FileDown className="h-3.5 w-3.5" />
+                <span className="ml-1.5 hidden sm:inline">Загвар</span>
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground border rounded-lg px-4 py-3 bg-muted/30">
+        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>Вэб — сайтаар зарагдах нөөц</div>
+        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-slate-400 inline-block"></span>Дэлгүүр — салон дээрх нөөц</div>
+        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>Бага нөөц (≤{LOW_STOCK_THRESHOLD})</div>
+        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>Тэг / Захиалгаас бага</div>
+      </div>
+
+      {/* Product list */}
+      {filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <Package className="h-14 w-14 text-muted-foreground/30 mb-4" />
+          <p className="text-lg font-medium text-muted-foreground">
+            {showLowOnly ? "Бага үлдэгдэлтэй бараа байхгүй" : "Бараа олдсонгүй"}
+          </p>
+          {showLowOnly && (
+            <p className="text-sm text-muted-foreground mt-1">Бүх бараа хангалттай нөөцтэй байна ✅</p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((product) => {
+            const productTotal = product.variants.reduce((s, v) => s + getTotal(v), 0);
+            const productChanged = product.variants.some((v) => isChanged(v));
+            const productLow = product.variants.some((v) => getTotal(v) <= LOW_STOCK_THRESHOLD && !isChanged(v));
+            const typeLabel = product.inventoryType === "gold" ? "Алт" : product.inventoryType === "coral" ? "Шүр" : product.inventoryType === "jewelry" ? "Гоёл" : product.inventoryType ?? null;
+
+            return (
+              <Card key={product.id} className={productChanged ? "border-primary/40 ring-1 ring-primary/20" : productLow ? "border-amber-300/60" : ""}>
+                <CardHeader className="pb-2 pt-4 px-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <CardTitle className="text-base font-semibold leading-snug">{product.nameMn}</CardTitle>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        {product.category && (
+                          <span className="text-xs text-muted-foreground">{product.category.nameMn}</span>
+                        )}
+                        {typeLabel && (
+                          <Badge variant="outline" className="text-[11px] px-1.5 py-0 h-5">{typeLabel}</Badge>
+                        )}
+                        <span className="text-xs text-muted-foreground">{product.variants.length} хувилбар</span>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className={`text-2xl font-bold tabular-nums leading-none ${productTotal === 0 ? "text-rose-600" : productLow ? "text-amber-600" : "text-foreground"}`}>
+                        {productTotal}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">нийт нөөц</div>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="px-5 pb-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {product.variants.map((v) => {
+                      const online = getOnline(v);
+                      const offline = getOffline(v);
+                      const total = online + offline;
+                      const reserved = getReserved(v);
+                      const available = availableOnline(online, reserved);
+                      const changed = isChanged(v);
+                      const isLow = total <= LOW_STOCK_THRESHOLD;
+                      const belowReserved = online < reserved;
+                      const label = [v.size ?? null, v.colorMn ?? v.color ?? null].filter(Boolean).join(" / ") || "Хэмжээгүй";
+
+                      return (
+                        <div
+                          key={v.id}
+                          className={`rounded-xl border p-3.5 space-y-3 transition-colors ${
+                            belowReserved ? "border-rose-400 bg-rose-50/50" :
+                            changed ? "border-primary/60 bg-primary/5" :
+                            isLow ? "border-amber-300 bg-amber-50/40" :
+                            "border-border bg-card"
+                          }`}
+                        >
+                          {/* Variant header */}
+                          <div className="flex items-start justify-between gap-1">
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold truncate">{label}</div>
+                              {v.sku && (
+                                <div className="text-[11px] text-muted-foreground font-mono truncate mt-0.5">{v.sku}</div>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {belowReserved && <span className="text-[10px] text-rose-600 font-medium">⚠</span>}
+                              {isLow && !belowReserved && !changed && (
+                                <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-medium">Бага</span>
+                              )}
+                              {changed && canWrite && (
+                                <button type="button" onClick={() => revertVariant(v.id)} className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted" title="Буцаах">
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Total display */}
+                          <div className="flex items-center justify-between">
+                            <div className={`text-3xl font-bold tabular-nums leading-none ${total === 0 ? "text-rose-600" : isLow ? "text-amber-600" : "text-foreground"}`}>
+                              {total}
+                            </div>
+                            {changed && <span className="text-[11px] text-primary font-medium">✎ өөрчлөгдсөн</span>}
+                          </div>
+
+                          {/* Online / Offline inputs */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <span className="w-2 h-2 rounded-full bg-blue-500 inline-block shrink-0"></span>
+                                <label className="text-[11px] text-muted-foreground font-medium">Вэб</label>
+                              </div>
+                              <Input
+                                type="number"
+                                min={0}
+                                value={online}
+                                disabled={!canWrite}
+                                onChange={(e) => updateVariant(v.id, "online", e.target.value)}
+                                className={`h-9 text-center text-base font-semibold tabular-nums ${
+                                  online === 0 ? "text-rose-600" : online <= LOW_STOCK_THRESHOLD ? "text-amber-600" : ""
+                                }`}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <span className="w-2 h-2 rounded-full bg-slate-400 inline-block shrink-0"></span>
+                                <label className="text-[11px] text-muted-foreground font-medium">Дэлгүүр</label>
+                              </div>
+                              <Input
+                                type="number"
+                                min={0}
+                                value={offline}
+                                disabled={!canWrite}
+                                onChange={(e) => updateVariant(v.id, "offline", e.target.value)}
+                                className="h-9 text-center text-base font-semibold tabular-nums"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Reserved / available */}
+                          {reserved > 0 && (
+                            <div className={`rounded-lg px-2.5 py-1.5 flex items-center justify-between text-[11px] font-medium ${belowReserved ? "bg-rose-100 text-rose-700" : "bg-muted text-muted-foreground"}`}>
+                              <span>Захиалгад: {reserved}</span>
+                              <span>Боломжтой: <strong>{available}</strong></span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Sticky save bar — appears only when there are unsaved changes */}
+      {canWrite && changedCount > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-lg">
+          <div className="container mx-auto px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <div className="flex items-center gap-2 text-sm font-medium shrink-0">
+              <span className="bg-primary text-primary-foreground rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">{changedCount}</span>
+              <span>хувилбар өөрчлөгдсөн</span>
+            </div>
+            <div className="flex items-center gap-2 flex-1 flex-wrap">
+              <Select value={reason} onValueChange={(v) => { if (v) setReason(v); }}>
+                <SelectTrigger className="h-9 w-44 shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {REASONS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Input
-                className="h-9 min-w-[200px] flex-1"
+                className="h-9 min-w-40 flex-1"
                 placeholder="Тэмдэглэл (заавал биш)"
                 value={globalNote}
                 onChange={(e) => setGlobalNote(e.target.value)}
               />
-              <Button
-                onClick={handleSave}
-                disabled={saving || changedCount === 0}
-                className="h-9 shrink-0"
-              >
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="ghost" size="sm" className="h-9 text-muted-foreground" onClick={() => setChanges({})}>
+                Цуцлах
+              </Button>
+              <Button onClick={handleSave} disabled={saving} className="h-9 px-5">
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Хадгалах {changedCount > 0 ? `(${changedCount})` : ""}
+                Хадгалах
               </Button>
-              {changedCount > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 text-muted-foreground"
-                  onClick={() => setChanges({})}
-                >
-                  Цуцлах
-                </Button>
-              )}
-              <input
-                id="stock-import-file"
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={handleImportFile}
-                disabled={importing}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9"
-                disabled={importing}
-                onClick={() => document.getElementById("stock-import-file")?.click()}
-              >
-                {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Excel импорт
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-9"
-                onClick={downloadImportTemplate}
-              >
-                Загвар татах
-              </Button>
-              <p className="w-full text-[11px] text-muted-foreground">
-                Багана: SKU эсвэл хувилбарын ID, вэбийн нөөц, дэлгүүрийн нөөц, шалтгааны код, тэмдэглэл.
-              </p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      {/* Product cards */}
-      {filtered.length === 0 ? (
-        <Card>
-          <CardContent className="text-center py-12 text-muted-foreground">
-            {showLowOnly ? "Бага үлдэгдэлтэй бүтээгдэхүүн байхгүй ✅" : "Бүтээгдэхүүн олдсонгүй"}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((product) => (
-            <Card key={product.id}>
-              <CardHeader className="pb-2 pt-3 px-4">
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-sm font-medium">
-                    {product.nameMn}
-                    {product.category && (
-                      <span className="text-xs text-muted-foreground font-normal ml-2">
-                        ({product.category.nameMn})
-                      </span>
-                    )}
-                  </CardTitle>
-                  {product.inventoryType && (
-                    <Badge variant="outline" className="text-xs shrink-0">
-                      {product.inventoryType === "gold" ? "Алт" :
-                       product.inventoryType === "coral" ? "Шүр" :
-                       product.inventoryType === "jewelry" ? "Гоёл" : "Бусад"}
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="px-4 pb-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                  {product.variants.map((v) => {
-                    const online = getOnline(v);
-                    const offline = getOffline(v);
-                    const total = online + offline;
-                    const reserved = getReserved(v);
-                    const available = availableOnline(online, reserved);
-                    const changed = isChanged(v);
-                    const isLow = total <= LOW_STOCK_THRESHOLD;
-                    const belowReserved = online < reserved;
-                    const label = [
-                      v.size ?? null,
-                      v.colorMn ?? v.color ?? null,
-                    ].filter(Boolean).join(" / ") || "Хэмжээгүй";
-
-                    return (
-                      <div
-                        key={v.id}
-                        className={`rounded-lg border p-3 space-y-2 ${
-                          belowReserved
-                            ? "border-rose-400 bg-rose-50/60"
-                            : changed
-                            ? "border-primary bg-primary/5"
-                            : isLow
-                            ? "border-amber-300 bg-amber-50/60"
-                            : ""
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="min-w-0">
-                            <div className="text-xs font-medium truncate">{label}</div>
-                            {v.sku && (
-                              <div className="text-[10px] text-muted-foreground truncate">SKU: {v.sku}</div>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1">
-                            {isLow && !changed && (
-                              <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-700">Бага</Badge>
-                            )}
-                            {changed && canWrite && (
-                              <button
-                                type="button"
-                                onClick={() => revertVariant(v.id)}
-                                className="text-muted-foreground hover:text-foreground"
-                                title="Буцаах"
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <div>
-                            <label className="text-[11px] text-muted-foreground block mb-1">Вэбийн нөөц</label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={online}
-                              disabled={!canWrite}
-                              onChange={(e) => updateVariant(v.id, "online", e.target.value)}
-                              className={`h-8 text-center text-sm ${online === 0 ? "text-rose-600" : online <= LOW_STOCK_THRESHOLD ? "text-amber-600" : ""}`}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] text-muted-foreground block mb-1">Дэлгүүрийн нөөц</label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={offline}
-                              disabled={!canWrite}
-                              onChange={(e) => updateVariant(v.id, "offline", e.target.value)}
-                              className="h-8 text-center text-sm"
-                            />
-                          </div>
-                        </div>
-
-                        {reserved > 0 && (
-                          <div className={`flex items-center justify-between text-[11px] rounded px-1.5 py-1 ${belowReserved ? "bg-rose-100 text-rose-700" : "bg-muted text-muted-foreground"}`}>
-                            <span title="Хүлээгдэж буй захиалгад авсан">Захиалгад: <span className="font-medium">{reserved}</span></span>
-                            <span title="Онлайнаар зарж болох үлдэгдэл">Боломжтой: <span className="font-medium">{available}</span></span>
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
-                          <span>Нийт: <span className={`font-medium ${total === 0 ? "text-rose-600" : ""}`}>{total}</span></span>
-                          {belowReserved ? (
-                            <span className="text-rose-600 text-[10px]">⚠ Захиалгаас бага</span>
-                          ) : changed ? (
-                            <span className="text-primary text-[10px]">✎ өөрчилсөн</span>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+            </div>
+          </div>
         </div>
       )}
     </div>
