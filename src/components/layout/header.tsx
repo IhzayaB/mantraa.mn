@@ -34,7 +34,6 @@ export function Header() {
   // Bounce animation when cart items change
   useEffect(() => {
     if (mounted && totalItems > prevItems.current) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBadgeBounce(true);
       const timer = setTimeout(() => setBadgeBounce(false), 400);
       return () => clearTimeout(timer);

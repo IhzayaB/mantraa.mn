@@ -27,16 +27,43 @@ interface SearchOverlayProps {
 const RECENT_SEARCHES_KEY = "munsel-recent-searches";
 const QUICK_SUGGESTIONS = ["Бөгж", "Ээмэг", "Хүзүүний зүүлт", "Бугуйвч", "Кулон"];
 
+function readRecentSearches(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((v) => typeof v === "string").slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
 export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentSearches());
   const [activeIndex, setActiveIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
+
+  const resetState = () => {
+    setQuery("");
+    setResults([]);
+    setSearched(false);
+    setActiveIndex(-1);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      resetState();
+    }
+    onOpenChange(nextOpen);
+  };
 
   const saveRecentSearch = (value: string) => {
     const clean = value.trim();
@@ -45,19 +72,6 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
       const next = [clean, ...recentSearches.filter((s) => s !== clean)].slice(0, 6);
       setRecentSearches(next);
       localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const loadRecentSearches = () => {
-    try {
-      const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        setRecentSearches(parsed.filter((v) => typeof v === "string").slice(0, 6));
-      }
     } catch {
       // ignore storage errors
     }
@@ -75,13 +89,8 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   // Focus input when opened
   useEffect(() => {
     if (open) {
-      loadRecentSearches();
-      setTimeout(() => inputRef.current?.focus(), 100);
-    } else {
-      setQuery("");
-      setResults([]);
-      setSearched(false);
-      setActiveIndex(-1);
+      const focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
+      return () => clearTimeout(focusTimer);
     }
   }, [open]);
 
@@ -126,13 +135,13 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
 
   const handleSelect = (slug: string) => {
     saveRecentSearch(query);
-    onOpenChange(false);
+    handleOpenChange(false);
     router.push(`/products/${slug}`);
   };
 
   const handleSeeAll = () => {
     saveRecentSearch(query);
-    onOpenChange(false);
+    handleOpenChange(false);
     const trimmed = query.trim();
     router.push(trimmed ? `/products?q=${encodeURIComponent(trimmed)}` : "/products");
   };
@@ -144,7 +153,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden !rounded-xl" showCloseButton={false}>
         {/* Search input */}
         <div className="flex items-center border-b px-4">
@@ -156,7 +165,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
             placeholder="Бүтээгдэхүүн хайх..."
             className="border-0 focus-visible:ring-0 h-14 text-base pl-3"
             onKeyDown={(e) => {
-              if (e.key === "Escape") onOpenChange(false);
+              if (e.key === "Escape") handleOpenChange(false);
               if (e.key === "ArrowDown" && results.length > 0) {
                 e.preventDefault();
                 setActiveIndex((i) => (i + 1) % results.length);
