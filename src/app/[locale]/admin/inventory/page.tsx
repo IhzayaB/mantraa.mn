@@ -415,26 +415,34 @@ export default async function InventoryPage({
         FROM product_variants pv
         LEFT JOIN inventory_movements im ON im.variant_id = pv.id
         GROUP BY pv.id
+      ),
+      bucketed_variants AS (
+        SELECT
+          CASE
+            WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '30 days' THEN '0-30'
+            WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '60 days' THEN '31-60'
+            WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '90 days' THEN '61-90'
+            ELSE '90+'
+          END AS bucket,
+          (pv.online_stock + pv.offline_stock) AS quantity,
+          pv.total_weight_grams,
+          (pv.online_stock + pv.offline_stock) * COALESCE(p.cost_price, 0) AS cost_value
+        FROM product_variants pv
+        JOIN products p ON p.id = pv.product_id
+        LEFT JOIN last_moves ON last_moves.variant_id = pv.id
+        WHERE p.active = true
+        ${queryFilterSql}
+        ${typeFilterSql}
+        ${channelFilterSql}
+        ${agingFilterSql}
       )
       SELECT
-        CASE
-          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '30 days' THEN '0-30'
-          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '60 days' THEN '31-60'
-          WHEN COALESCE(last_moves.last_moved_at, p.created_at) >= NOW() - INTERVAL '90 days' THEN '61-90'
-          ELSE '90+'
-        END AS bucket,
+        bucket,
         COUNT(*)::int AS variant_count,
-        SUM((pv.online_stock + pv.offline_stock))::int AS total_quantity,
-        COALESCE(SUM(pv.total_weight_grams), 0)::numeric(12,3) AS total_weight_grams,
-        COALESCE(SUM((pv.online_stock + pv.offline_stock) * COALESCE(p.cost_price, 0)), 0)::numeric(14,2) AS total_cost_value
-      FROM product_variants pv
-      JOIN products p ON p.id = pv.product_id
-      LEFT JOIN last_moves ON last_moves.variant_id = pv.id
-      WHERE p.active = true
-      ${queryFilterSql}
-      ${typeFilterSql}
-      ${channelFilterSql}
-      ${agingFilterSql}
+        SUM(quantity)::int AS total_quantity,
+        COALESCE(SUM(total_weight_grams), 0)::numeric(12,3) AS total_weight_grams,
+        COALESCE(SUM(cost_value), 0)::numeric(14,2) AS total_cost_value
+      FROM bucketed_variants
       GROUP BY 1
       ORDER BY CASE bucket
         WHEN '0-30' THEN 1
