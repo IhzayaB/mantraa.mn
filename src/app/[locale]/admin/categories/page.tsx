@@ -24,9 +24,19 @@ interface Category {
   descriptionMn?: string | null;
   image?: string | null;
   priority: number;
+  storefrontVisible: boolean;
 }
 
-const emptyForm = { name: "", nameMn: "", slug: "", description: "", descriptionMn: "", image: "", priority: 0 };
+const emptyForm = {
+  name: "",
+  nameMn: "",
+  slug: "",
+  description: "",
+  descriptionMn: "",
+  image: "",
+  priority: 0,
+  storefrontVisible: true,
+};
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -96,6 +106,7 @@ export default function AdminCategoriesPage() {
       descriptionMn: cat.descriptionMn || "",
       image: cat.image || "",
       priority: cat.priority ?? 0,
+      storefrontVisible: cat.storefrontVisible !== false,
     });
   };
 
@@ -211,6 +222,15 @@ export default function AdminCategoriesPage() {
                 placeholder="0"
               />
             </div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.storefrontVisible}
+                onChange={(e) => setForm({ ...form, storefrontVisible: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <span className="text-sm">Нүүр/хэрэглэгчийн талд харагдуулах</span>
+            </label>
             <div className="flex gap-2">
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -241,7 +261,9 @@ export default function AdminCategoriesPage() {
                     )}
                     <div className="min-w-0">
                       <p className="font-medium truncate">{cat.nameMn}</p>
-                      <p className="text-xs text-muted-foreground">{cat.name} • /{cat.slug} • Эрэмбэ: {cat.priority}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {cat.name} • /{cat.slug} • Эрэмбэ: {cat.priority} • {cat.storefrontVisible ? "Storefront" : "Warehouse only"}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">

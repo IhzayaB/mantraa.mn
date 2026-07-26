@@ -24,7 +24,16 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, nameMn, slug, description, descriptionMn, image, priority } = body;
+    const {
+      name,
+      nameMn,
+      slug,
+      description,
+      descriptionMn,
+      image,
+      priority,
+      storefrontVisible,
+    } = body;
 
     if (!name || !nameMn || !slug) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -46,6 +55,7 @@ export async function POST(req: NextRequest) {
         descriptionMn: descriptionMn || null,
         image: image || null,
         priority: typeof priority === "number" ? priority : 0,
+        storefrontVisible: storefrontVisible !== false,
       })
       .returning();
 
@@ -72,7 +82,17 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, name, nameMn, slug, description, descriptionMn, image, priority } = body;
+    const {
+      id,
+      name,
+      nameMn,
+      slug,
+      description,
+      descriptionMn,
+      image,
+      priority,
+      storefrontVisible,
+    } = body;
 
     if (!id || !name || !nameMn || !slug) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -94,6 +114,7 @@ export async function PATCH(req: NextRequest) {
         descriptionMn: descriptionMn || null,
         image: image || null,
         priority: typeof priority === "number" ? priority : 0,
+        storefrontVisible: storefrontVisible !== false,
       })
       .where(eq(categories.id, id))
       .returning();

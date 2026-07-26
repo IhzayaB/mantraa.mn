@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { products, categories } from "@/lib/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
 import { HomeClient } from "./home-client";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
@@ -31,6 +31,7 @@ const getHomePageData = unstable_cache(
             name: true,
             nameMn: true,
             priority: true,
+            storefrontVisible: true,
           },
         },
         variants: {
@@ -58,6 +59,7 @@ const getHomePageData = unstable_cache(
       });
 
     const allCategories = await db.query.categories.findMany({
+      where: eq(categories.storefrontVisible, true),
       columns: {
         id: true,
         name: true,
@@ -78,7 +80,7 @@ const getHomePageData = unstable_cache(
       featured: Boolean(p.featured),
       materialMn: p.materialMn,
       categoryId: p.categoryId,
-      category: p.category
+      category: p.category && p.category.storefrontVisible
         ? {
             name: p.category.name,
             nameMn: p.category.nameMn,

@@ -135,6 +135,7 @@ export const categories = pgTable("categories", {
   descriptionMn: text("description_mn"),
   image: text("image"),
   priority: integer("priority").default(0).notNull(),
+  storefrontVisible: boolean("storefront_visible").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

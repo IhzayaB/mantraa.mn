@@ -30,6 +30,7 @@ const getProductsPageData = unstable_cache(
             id: true,
             name: true,
             nameMn: true,
+            storefrontVisible: true,
           },
         },
         variants: {
@@ -47,6 +48,7 @@ const getProductsPageData = unstable_cache(
     });
 
     const allCategories = await db.query.categories.findMany({
+      where: eq(categories.storefrontVisible, true),
       columns: {
         id: true,
         nameMn: true,
@@ -65,7 +67,7 @@ const getProductsPageData = unstable_cache(
       featured: Boolean(p.featured),
       materialMn: p.materialMn,
       categoryId: p.categoryId,
-      category: p.category
+      category: p.category && p.category.storefrontVisible
         ? {
             id: p.category.id,
             name: p.category.name,

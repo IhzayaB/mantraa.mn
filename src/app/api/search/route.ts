@@ -29,7 +29,15 @@ export async function GET(req: NextRequest) {
           ilike(products.nameMn, `%${escaped}%`)
         )
       ),
-      with: { variants: true, category: true },
+      with: {
+        variants: true,
+        category: {
+          columns: {
+            nameMn: true,
+            storefrontVisible: true,
+          },
+        },
+      },
       orderBy: [desc(products.featured)],
       limit: 8,
     });
@@ -49,7 +57,7 @@ export async function GET(req: NextRequest) {
       price: p.price,
       compareAtPrice: p.compareAtPrice,
       image: p.images?.[0] ?? null,
-      category: p.category?.nameMn ?? null,
+      category: p.category?.storefrontVisible ? p.category.nameMn : null,
     }));
 
     return NextResponse.json(data);
