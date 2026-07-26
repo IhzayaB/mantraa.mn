@@ -32,12 +32,19 @@ interface ProductsClientProps {
     id: string;
     nameMn: string;
   }>;
+  initialQuery?: string;
+  initialCategory?: string;
 }
 
-export function ProductsClient({ products, categories }: ProductsClientProps) {
+export function ProductsClient({
+  products,
+  categories,
+  initialQuery = "",
+  initialCategory = "all",
+}: ProductsClientProps) {
   const t = useTranslations("products");
-  const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [search, setSearch] = useState(initialQuery);
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory || "all");
   const [sortBy, setSortBy] = useState("newest");
   const deferredSearch = useDeferredValue(search);
 

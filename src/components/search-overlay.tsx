@@ -25,7 +25,7 @@ interface SearchOverlayProps {
 }
 
 const RECENT_SEARCHES_KEY = "munsel-recent-searches";
-const QUICK_SUGGESTIONS = ["Бөгж", "Ээмэг", "Зүүлт", "Бугуйвч", "Хүүхдийн гоёл"];
+const QUICK_SUGGESTIONS = ["Бөгж", "Ээмэг", "Хүзүүний зүүлт", "Бугуйвч", "Кулон"];
 
 export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   const [query, setQuery] = useState("");
@@ -133,7 +133,8 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
   const handleSeeAll = () => {
     saveRecentSearch(query);
     onOpenChange(false);
-    router.push("/products");
+    const trimmed = query.trim();
+    router.push(trimmed ? `/products?q=${encodeURIComponent(trimmed)}` : "/products");
   };
 
   const handleQuickSearch = (value: string) => {

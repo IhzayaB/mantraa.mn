@@ -612,92 +612,104 @@ export default function EditProductPage() {
               Хэмжээ, өнгө бүрт тусдаа мөр нэмнэ. <b>Онлайн нөөц</b> — вэбээр зарагдах тоо. <b>Дэлгүүрийн нөөц</b> — дэлгүүрт байгаа тоо.
             </p>
             {variants.map((variant, i) => (
-              <div key={i} className="grid grid-cols-2 md:grid-cols-10 gap-3 p-3 bg-secondary/50 rounded-lg">
-                <div>
-                  <Label className="text-xs">Хэмжээ</Label>
-                  <Select value={variant.size || "__none__"} onValueChange={(v) => updateVariant(i, "size", v === "__none__" ? "" : (v ?? ""))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {SIZES.map((s) => (<SelectItem key={s || "__none__"} value={s || "__none__"}>{s || "Хэмжээгүй"}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-xs">Өнгө</Label>
-                  {form.hasColorCategory ? (
-                    <Select
-                      value={(variant.colorMn || variant.color) || "__none__"}
-                      onValueChange={(v) => {
-                        const value = v && v !== "__none__" ? v : "";
-                        updateVariant(i, "colorMn", value);
-                        updateVariant(i, "color", value);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Өнгө сонгох" />
-                      </SelectTrigger>
+              <div key={i} className="relative space-y-3 p-4 bg-secondary/50 rounded-lg">
+                {variants.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-2 right-2 text-destructive"
+                    onClick={() => removeVariant(i)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+
+                {/* Row 1: identity */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <Label className="text-xs">Хэмжээ</Label>
+                    <Select value={variant.size || "__none__"} onValueChange={(v) => updateVariant(i, "size", v === "__none__" ? "" : (v ?? ""))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">Өнгөгүй</SelectItem>
-                        {form.colorOptions.map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
+                        {SIZES.map((s) => (<SelectItem key={s || "__none__"} value={s || "__none__"}>{s || "Хэмжээгүй"}</SelectItem>))}
                       </SelectContent>
                     </Select>
-                  ) : (
-                    <Input value={variant.colorMn} onChange={(e) => { updateVariant(i, "colorMn", e.target.value); updateVariant(i, "color", e.target.value); }} />
-                  )}
+                  </div>
+                  <div>
+                    <Label className="text-xs">Өнгө</Label>
+                    {form.hasColorCategory ? (
+                      <Select
+                        value={(variant.colorMn || variant.color) || "__none__"}
+                        onValueChange={(v) => {
+                          const value = v && v !== "__none__" ? v : "";
+                          updateVariant(i, "colorMn", value);
+                          updateVariant(i, "color", value);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Өнгө сонгох" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">Өнгөгүй</SelectItem>
+                          {form.colorOptions.map((c) => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input value={variant.colorMn} onChange={(e) => { updateVariant(i, "colorMn", e.target.value); updateVariant(i, "color", e.target.value); }} />
+                    )}
+                  </div>
+                  <div className="sm:col-span-2 pr-8">
+                    <Label className="text-xs">SKU / Баркод</Label>
+                    <Input
+                      value={variant.sku}
+                      onChange={(e) => updateVariant(i, "sku", e.target.value.toUpperCase())}
+                      placeholder="MNS-RING-585-16"
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">Сканнер, POS, шошгонд ашиглах дотоод код.</p>
+                  </div>
                 </div>
-                <div className="md:col-span-2">
-                  <Label className="text-xs">SKU / Баркод</Label>
-                  <Input
-                    value={variant.sku}
-                    onChange={(e) => updateVariant(i, "sku", e.target.value.toUpperCase())}
-                    placeholder="MNS-RING-585-16"
-                  />
-                  <p className="text-[10px] text-muted-foreground mt-1">Сканнер, POS, шошгонд ашиглах дотоод код.</p>
-                </div>
-                <div>
-                  <Label className="text-xs">Онлайн нөөц (вэб)</Label>
-                  <Input type="number" value={variant.onlineStock} onChange={(e) => updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)} />
-                </div>
-                <div>
-                  <Label className="text-xs">Дэлгүүрийн нөөц</Label>
-                  <Input type="number" value={variant.offlineStock} onChange={(e) => updateVariant(i, "offlineStock", parseInt(e.target.value) || 0)} />
-                </div>
-                <div>
-                  <Label className="text-xs">Жин (гр){form.trackByWeight ? " *" : ""}</Label>
-                  <Input type="number" step="0.001" value={variant.totalWeightGrams} onChange={(e) => updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)} />
-                </div>
-                <div className="md:col-span-3">
-                  <Label className="text-xs">Сорьц</Label>
-                  <Select
-                    value={purityKey(variant)}
-                    onValueChange={(v) => applyPurity(i, v || "__none__")}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Сонгох" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">Сорьцгүй</SelectItem>
-                      {PURITY_PRESETS.map((p) => (
-                        <SelectItem key={p.label} value={p.label}>{p.text}</SelectItem>
-                      ))}
-                      <SelectItem value="__custom__">Бусад (гараар)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {variant.customPurity && (
-                    <div className="grid grid-cols-2 gap-1 mt-1">
-                      <Input className="h-9" value={variant.purityValue} onChange={(e) => updateVariant(i, "purityValue", e.target.value)} placeholder="585" />
-                      <Input className="h-9" value={variant.purityLabel} onChange={(e) => updateVariant(i, "purityLabel", e.target.value)} placeholder="14K" />
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-end">
-                  {variants.length > 1 && (
-                    <Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => removeVariant(i)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
+
+                {/* Row 2: inventory, weight, purity */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-start">
+                  <div>
+                    <Label className="text-xs">Онлайн нөөц (вэб)</Label>
+                    <Input type="number" value={variant.onlineStock} onChange={(e) => updateVariant(i, "onlineStock", parseInt(e.target.value) || 0)} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Дэлгүүрийн нөөц</Label>
+                    <Input type="number" value={variant.offlineStock} onChange={(e) => updateVariant(i, "offlineStock", parseInt(e.target.value) || 0)} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Жин (гр){form.trackByWeight ? " *" : ""}</Label>
+                    <Input type="number" step="0.001" value={variant.totalWeightGrams} onChange={(e) => updateVariant(i, "totalWeightGrams", Number(e.target.value) || 0)} />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Сорьц</Label>
+                    <Select
+                      value={purityKey(variant)}
+                      onValueChange={(v) => applyPurity(i, v || "__none__")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Сонгох" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">Сорьцгүй</SelectItem>
+                        {PURITY_PRESETS.map((p) => (
+                          <SelectItem key={p.label} value={p.label}>{p.text}</SelectItem>
+                        ))}
+                        <SelectItem value="__custom__">Бусад (гараар)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {variant.customPurity && (
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                        <Input className="h-9" value={variant.purityValue} onChange={(e) => updateVariant(i, "purityValue", e.target.value)} placeholder="585" />
+                        <Input className="h-9" value={variant.purityLabel} onChange={(e) => updateVariant(i, "purityLabel", e.target.value)} placeholder="14K" />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

@@ -99,13 +99,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function ProductsPage() {
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ q?: string; category?: string }>;
+}) {
+  const params = searchParams ? await searchParams : undefined;
+  const initialQuery = params?.q?.trim() ?? "";
+  const initialCategory = params?.category?.trim() ?? "all";
+
   const { serializedProducts, allCategories } = await getProductsPageData();
 
   return (
     <ProductsClient
       products={serializedProducts}
       categories={allCategories}
+      initialQuery={initialQuery}
+      initialCategory={initialCategory}
     />
   );
 }
