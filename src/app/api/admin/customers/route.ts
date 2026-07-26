@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { users, orders } from "@/lib/db/schema";
-import { sql, desc, eq, and, isNull, count as countFn } from "drizzle-orm";
+import { sql, desc, eq, and, isNull } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 

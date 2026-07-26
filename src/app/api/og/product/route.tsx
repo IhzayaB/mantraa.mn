@@ -7,6 +7,8 @@ import { sanitizeSlug } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
+/* eslint-disable @next/next/no-img-element */
+
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug") || "";
   const sanitized = sanitizeSlug(slug);

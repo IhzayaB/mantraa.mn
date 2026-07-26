@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { Loader2, CheckCircle2, QrCode, Tag, X, ShieldCheck, Truck, Headset } from "lucide-react";
 import { Link } from "@/i18n/routing";
-import Image from "next/image";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
@@ -665,6 +664,7 @@ export default function CheckoutPage() {
 
                 {qrImage && (
                   <div className="flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`data:image/png;base64,${qrImage}`}
                       alt="QPay QR Code"
@@ -696,6 +696,7 @@ export default function CheckoutPage() {
                           className="flex flex-col items-center gap-1 p-2 rounded-lg hover:bg-accent active:bg-accent transition-colors text-center"
                         >
                           {bank.logo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={bank.logo}
                               alt={bank.description}

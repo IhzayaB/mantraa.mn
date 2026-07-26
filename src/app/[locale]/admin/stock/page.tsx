@@ -491,7 +491,7 @@ export default function AdminStockPage() {
           <DialogHeader className="px-4 pt-4">
             <DialogTitle>Excel импорт шалгах</DialogTitle>
             <DialogDescription>
-              Доорх мөрүүдээс зөвхөн "Бэлэн" төлөвтэй мөрийг баталгаажуулсны дараа нөөцийн өөрчлөлтөд нэмнэ.
+              Доорх мөрүүдээс зөвхөн &quot;Бэлэн&quot; төлөвтэй мөрийг баталгаажуулсны дараа нөөцийн өөрчлөлтөд нэмнэ.
             </DialogDescription>
           </DialogHeader>
 

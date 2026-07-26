@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Loader2, Package } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/routing";

@@ -21,6 +21,9 @@ const mockUpdateSet = vi.fn(() => ({ where: mockUpdateWhere })) as any;
 let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
 vi.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
+vi.mock("@/lib/inventory-reservations", () => ({
+  applyOrderReservationTransition: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@/lib/db", () => ({
   db: {

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Munsel favicon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#faf7f1"/>
+      <stop offset="100%" stop-color="#f3eadc"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="12" fill="url(#bg)"/>
+  <rect x="5" y="5" width="54" height="54" rx="10" fill="none" stroke="rgba(198,151,63,0.55)" stroke-width="1.5"/>
+  <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="#111111" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-style="italic" font-weight="700">M</text>
+</svg>

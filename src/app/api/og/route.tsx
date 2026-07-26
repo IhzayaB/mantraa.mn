@@ -1,12 +1,13 @@
 import { ImageResponse } from "next/og";
-import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { products } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 
 export const runtime = "nodejs";
 
-export async function GET(_req: NextRequest) {
+/* eslint-disable @next/next/no-img-element */
+
+export async function GET() {
   // Fetch featured product images for the collage
   let productImages: string[] = [];
   try {

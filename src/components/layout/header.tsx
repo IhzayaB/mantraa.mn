@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/routing";
+import { Link } from "@/i18n/routing";
 import {
   ShoppingBag,
   Settings,
@@ -27,12 +27,14 @@ export function Header() {
   const prevItems = useRef(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
   // Bounce animation when cart items change
   useEffect(() => {
     if (mounted && totalItems > prevItems.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBadgeBounce(true);
       const timer = setTimeout(() => setBadgeBounce(false), 400);
       return () => clearTimeout(timer);

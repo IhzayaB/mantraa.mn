@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "@/i18n/routing";
 import { CartItemRow } from "@/components/cart/cart-item";
-import { ShoppingBag } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import Image from "next/image";
@@ -72,7 +71,6 @@ export default function CartPage() {
             <CartItemRow
               key={`${item.productId}-${item.variantId}`}
               item={item}
-              locale="mn"
             />
           ))}
         </div>

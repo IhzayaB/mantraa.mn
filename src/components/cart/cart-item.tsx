@@ -10,10 +10,9 @@ import { toast } from "sonner";
 
 interface CartItemRowProps {
   item: CartItem;
-  locale: string;
 }
 
-export function CartItemRow({ item, locale }: CartItemRowProps) {
+export function CartItemRow({ item }: CartItemRowProps) {
   const t = useTranslations("cart");
   const tc = useTranslations("common");
   const { updateQuantity, removeItem, addItem } = useCartStore();

@@ -45,6 +45,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
   const [hoverReady, setHoverReady] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 

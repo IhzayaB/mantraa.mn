@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { products, categories } from "@/lib/db/schema";
-import { and, eq, desc } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { HomeClient } from "./home-client";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";

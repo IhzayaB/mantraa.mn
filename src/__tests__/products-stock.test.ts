@@ -53,6 +53,7 @@ vi.mock("drizzle-orm", () => ({
   eq: (col: string, val: string) => ({ col, val, op: "eq" }),
   and: (...conditions: unknown[]) => ({ conditions, op: "and" }),
   ne: (col: string, val: string) => ({ col, val, op: "ne" }),
+  isNull: (col: string) => ({ col, op: "isNull" }),
   sql: sqlTag,
   inArray: (col: string, vals: string[]) => ({ col, vals, op: "inArray" }),
 }));
