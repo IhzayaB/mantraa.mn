@@ -62,6 +62,16 @@ function toDecimalNumber(value: unknown): number | undefined {
   return Number(value.toFixed(3));
 }
 
+async function runInTransaction<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  const maybeDbWithTransaction = db as typeof db & {
+    transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+  };
+  if (typeof maybeDbWithTransaction.transaction === "function") {
+    return maybeDbWithTransaction.transaction(fn);
+  }
+  return fn(db);
+}
+
 export async function PATCH(req: NextRequest) {
   try {
     const session = await auth();
@@ -161,18 +171,6 @@ export async function PATCH(req: NextRequest) {
     if (validUpdates.length === 0) {
       return NextResponse.json({ success: true, count: 0 });
     }
-
-    const runInTransaction = async <T>(
-      fn: (tx: typeof db) => Promise<T>
-    ): Promise<T> => {
-      const maybeDbWithTransaction = db as typeof db & {
-        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
-      };
-      if (typeof maybeDbWithTransaction.transaction === "function") {
-        return maybeDbWithTransaction.transaction(fn);
-      }
-      return fn(db);
-    };
 
     const { updatedCount, skippedCount } = await runInTransaction(async (tx) => {
       const ids = validUpdates.map((u) => u.id);

@@ -5,6 +5,16 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { applyOrderReservationTransition } from "@/lib/inventory-reservations";
 
+async function runInTransaction<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  const maybeDbWithTransaction = db as typeof db & {
+    transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+  };
+  if (typeof maybeDbWithTransaction.transaction === "function") {
+    return maybeDbWithTransaction.transaction(fn);
+  }
+  return fn(db);
+}
+
 const updateOrderStatusSchema = z.object({
   orderId: z.string().uuid(),
   status: z.enum(["pending", "paid", "processing", "shipped", "delivered", "cancelled"]),
@@ -38,18 +48,6 @@ export async function POST(req: Request) {
         { status: 404 }
       );
     }
-
-    const runInTransaction = async <T>(
-      fn: (tx: typeof db) => Promise<T>
-    ): Promise<T> => {
-      const maybeDbWithTransaction = db as typeof db & {
-        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
-      };
-      if (typeof maybeDbWithTransaction.transaction === "function") {
-        return maybeDbWithTransaction.transaction(fn);
-      }
-      return fn(db);
-    };
 
     await runInTransaction(async (tx) => {
       await applyOrderReservationTransition(tx, orderId, order.status, status);

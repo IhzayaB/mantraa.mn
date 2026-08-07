@@ -38,6 +38,15 @@ const PRESET_COLORS = [
   "Хөх",
 ];
 
+const purityKey = (v: { customPurity?: boolean; purityLabel?: string; purityValue?: string | number }) => {
+  if (v.customPurity) return "__custom__";
+  if (v.purityLabel && PURITY_PRESETS.some((p) => p.label === v.purityLabel)) return v.purityLabel;
+  if (String(v.purityLabel ?? "").length > 0 || String(v.purityValue ?? "").length > 0) return "__custom__";
+  return "__none__";
+};
+
+const normalizeSku = (value: string) => value.trim().toUpperCase();
+
 const INVENTORY_TYPES = [
   { value: "gold", label: "Алт" },
   { value: "jewelry", label: "Гоёл" },
@@ -165,8 +174,6 @@ export default function EditProductPage({ productId, initialProduct, initialCate
 
   const [newColor, setNewColor] = useState("");
 
-  const normalizeSku = (value: string) => value.trim().toUpperCase();
-
   const validateVariantSkus = () => {
     const seen = new Set<string>();
     for (const [index, variant] of variants.entries()) {
@@ -198,13 +205,6 @@ export default function EditProductPage({ productId, initialProduct, initialCate
     );
   };
 
-  // Which purity option is selected for a variant (preset label, custom, or none).
-  const purityKey = (v: { customPurity?: boolean; purityLabel?: string; purityValue?: string | number }) => {
-    if (v.customPurity) return "__custom__";
-    if (v.purityLabel && PURITY_PRESETS.some((p) => p.label === v.purityLabel)) return v.purityLabel;
-    if (String(v.purityLabel ?? "").length > 0 || String(v.purityValue ?? "").length > 0) return "__custom__";
-    return "__none__";
-  };
 
   const applyPurity = (index: number, key: string) => {
     setVariants((prev) =>
@@ -237,8 +237,9 @@ export default function EditProductPage({ productId, initialProduct, initialCate
       setVariants((prev) => prev.map((v) => ({ ...v, color: "", colorMn: "" })));
       return;
     }
+    const nextOptionsSet = new Set(nextOptions);
     setVariants((prev) =>
-      prev.map((v) => (nextOptions.includes(v.colorMn || v.color) ? v : { ...v, color: "", colorMn: "" }))
+      prev.map((v) => (nextOptionsSet.has(v.colorMn || v.color) ? v : { ...v, color: "", colorMn: "" }))
     );
   };
 
@@ -349,9 +350,10 @@ export default function EditProductPage({ productId, initialProduct, initialCate
             <div className="flex flex-wrap gap-3 mb-4">
               {images.map((img, i) => (
                 <div key={i} className="relative w-24 h-24 rounded-lg overflow-hidden border">
-                  <Image src={img} alt="" fill className="object-contain p-1 bg-secondary/40" />
+                  <Image src={img} alt="" fill sizes="96px" className="object-contain p-1 bg-secondary/40" />
                   <button
                     type="button"
+                    aria-label="Зураг устгах"
                     onClick={() => removeImage(i)}
                     className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5"
                   >
@@ -370,6 +372,7 @@ export default function EditProductPage({ productId, initialProduct, initialCate
                 )}
                 <input
                   type="file"
+                  aria-label="Бүтээгдэхүүний зураг оруулах"
                   accept="image/*"
                   multiple
                   className="hidden"

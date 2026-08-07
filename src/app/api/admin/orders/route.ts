@@ -6,6 +6,16 @@ import { auth } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { applyOrderReservationTransition } from "@/lib/inventory-reservations";
 
+async function runInTransaction<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  const maybeDbWithTransaction = db as typeof db & {
+    transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+  };
+  if (typeof maybeDbWithTransaction.transaction === "function") {
+    return maybeDbWithTransaction.transaction(fn);
+  }
+  return fn(db);
+}
+
 export async function PATCH(req: NextRequest) {
   try {
     const session = await auth();
@@ -32,18 +42,6 @@ export async function PATCH(req: NextRequest) {
     if (status === order.status) {
       return NextResponse.json({ success: true });
     }
-
-    const runInTransaction = async <T>(
-      fn: (tx: typeof db) => Promise<T>
-    ): Promise<T> => {
-      const maybeDbWithTransaction = db as typeof db & {
-        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
-      };
-      if (typeof maybeDbWithTransaction.transaction === "function") {
-        return maybeDbWithTransaction.transaction(fn);
-      }
-      return fn(db);
-    };
 
     await runInTransaction(async (tx) => {
       await applyOrderReservationTransition(tx, orderId, order.status, status);

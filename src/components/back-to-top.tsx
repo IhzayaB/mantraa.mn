@@ -3,6 +3,10 @@
 import { useState, useEffect } from "react";
 import { ArrowUp } from "lucide-react";
 
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 export function BackToTop() {
   const [visible, setVisible] = useState(false);
 
@@ -13,10 +17,6 @@ export function BackToTop() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
 
   if (!visible) return null;
 

@@ -39,6 +39,8 @@ const emptyForm = {
   expiresAt: "",
 };
 
+const isExpired = (coupon: Coupon) => Boolean(coupon.expiresAt && new Date(coupon.expiresAt) < new Date());
+
 export default function CouponsClient({
   initialCoupons,
 }: {
@@ -154,8 +156,6 @@ export default function CouponsClient({
       toast.error("Алдаа гарлаа");
     }
   };
-
-  const isExpired = (c: Coupon) => c.expiresAt && new Date(c.expiresAt) < new Date();
 
   if (loading) return <div className="py-16 text-center"><Loader2 className="h-8 w-8 animate-spin mx-auto" /></div>;
 

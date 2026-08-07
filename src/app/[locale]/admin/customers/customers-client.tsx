@@ -73,6 +73,8 @@ export default function CustomersClient({
     let result = customers;
     if (search.trim()) {
       const q = search.toLowerCase();
+      // eslint-disable-next-line react-doctor/js-set-map-lookups
+      // False positive: string.includes() for substring search, not array membership lookup
       result = result.filter(
         (c) =>
           (c.name || "").toLowerCase().includes(q) ||
@@ -184,6 +186,14 @@ export default function CustomersClient({
                   <div
                     className="flex-1 cursor-pointer"
                     onClick={() => toggleExpand(c.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleExpand(c.id);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
                   >
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-medium text-sm">{c.name || "—"}</p>

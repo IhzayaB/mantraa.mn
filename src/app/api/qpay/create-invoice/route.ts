@@ -12,6 +12,16 @@ import {
   reserveOnlineStockForOrder,
 } from "@/lib/inventory-reservations";
 
+async function runInTransaction<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  const maybeDbWithTransaction = db as typeof db & {
+    transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+  };
+  if (typeof maybeDbWithTransaction.transaction === "function") {
+    return maybeDbWithTransaction.transaction(fn);
+  }
+  return fn(db);
+}
+
 export async function POST(req: NextRequest) {
   try {
     // Rate limit: 5 orders per minute per IP
@@ -195,18 +205,6 @@ export async function POST(req: NextRequest) {
     const total = Math.max(0, subtotal + shippingCost - discount);
 
     const orderNumber = generateOrderNumber();
-
-    const runInTransaction = async <T>(
-      fn: (tx: typeof db) => Promise<T>
-    ): Promise<T> => {
-      const maybeDbWithTransaction = db as typeof db & {
-        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
-      };
-      if (typeof maybeDbWithTransaction.transaction === "function") {
-        return maybeDbWithTransaction.transaction(fn);
-      }
-      return fn(db);
-    };
 
     const order = await runInTransaction(async (tx) => {
       const [createdOrder] = await tx

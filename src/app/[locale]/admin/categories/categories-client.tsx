@@ -38,6 +38,23 @@ const emptyForm = {
   storefrontVisible: true,
 };
 
+const generateSlug = (name: string) => {
+  const map: Record<string, string> = {
+    а: "a", б: "b", в: "v", г: "g", д: "d", е: "ye", ё: "yo",
+    ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m",
+    н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t",
+    у: "u", ү: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
+    ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+  };
+  return name
+    .toLowerCase()
+    .split("")
+    .map((c) => map[c] ?? c)
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
 export default function CategoriesClient({
   initialCategories,
 }: {
@@ -62,23 +79,6 @@ export default function CategoriesClient({
     } finally {
       setLoading(false);
     }
-  };
-
-  const generateSlug = (name: string) => {
-    const map: Record<string, string> = {
-      а: "a", б: "b", в: "v", г: "g", д: "d", е: "ye", ё: "yo",
-      ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m",
-      н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t",
-      у: "u", ү: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
-      ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-    };
-    return name
-      .toLowerCase()
-      .split("")
-      .map((c) => map[c] ?? c)
-      .join("")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -187,9 +187,10 @@ export default function CategoriesClient({
               <div className="flex items-center gap-3 mt-1">
                 {form.image ? (
                   <div className="relative w-20 h-20 rounded-lg overflow-hidden border">
-                    <Image src={form.image} alt="" fill className="object-cover" />
+                    <Image src={form.image} alt="" fill sizes="80px" className="object-cover" />
                     <button
                       type="button"
+                      aria-label="Зураг устгах"
                       onClick={() => setForm({ ...form, image: "" })}
                       className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5"
                     >
@@ -199,7 +200,7 @@ export default function CategoriesClient({
                 ) : (
                   <label className="w-20 h-20 border-2 border-dashed rounded-lg flex flex-col items-center justify-center cursor-pointer hover:bg-secondary">
                     {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5 text-muted-foreground" />}
-                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} />
+                    <input type="file" aria-label="Ангиллын зураг оруулах" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploading} />
                   </label>
                 )}
               </div>
@@ -260,7 +261,7 @@ export default function CategoriesClient({
                   <div className="flex items-center gap-3 min-w-0">
                     {cat.image && (
                       <div className="relative w-10 h-10 rounded overflow-hidden shrink-0">
-                        <Image src={cat.image} alt="" fill className="object-cover" />
+                        <Image src={cat.image} alt="" fill sizes="40px" className="object-cover" />
                       </div>
                     )}
                     <div className="min-w-0">

@@ -73,6 +73,7 @@ export function ImageLightbox({
           {images.map((_, i) => (
             <button
               key={i}
+              aria-label={`${i + 1}-р зургийг нээх`}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedImage(i);

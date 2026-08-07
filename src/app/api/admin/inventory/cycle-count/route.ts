@@ -25,6 +25,16 @@ function toNonNegativeWeight(value: unknown): number | undefined {
   return Number(value.toFixed(3));
 }
 
+async function runInTransaction<T>(fn: (tx: typeof db) => Promise<T>): Promise<T> {
+  const maybeDbWithTransaction = db as typeof db & {
+    transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
+  };
+  if (typeof maybeDbWithTransaction.transaction === "function") {
+    return maybeDbWithTransaction.transaction(fn);
+  }
+  return fn(db);
+}
+
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
@@ -196,18 +206,6 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-
-    const runInTransaction = async <T>(
-      fn: (tx: typeof db) => Promise<T>
-    ): Promise<T> => {
-      const maybeDbWithTransaction = db as typeof db & {
-        transaction?: (cb: (tx: typeof db) => Promise<T>) => Promise<T>;
-      };
-      if (typeof maybeDbWithTransaction.transaction === "function") {
-        return maybeDbWithTransaction.transaction(fn);
-      }
-      return fn(db);
-    };
 
     await runInTransaction(async (tx) => {
       for (const d of changed) {

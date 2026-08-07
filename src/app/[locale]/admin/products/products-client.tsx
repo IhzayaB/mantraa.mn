@@ -55,6 +55,15 @@ interface Category {
 
 const PAGE_SIZE = 15;
 
+const totalStock = (variants?: { stock?: number; onlineStock?: number; offlineStock?: number }[] | null) =>
+  variants?.reduce((s, v) => s + (v.onlineStock ?? v.stock ?? 0) + (v.offlineStock ?? 0), 0) ?? 0;
+
+const onlineStock = (variants?: { onlineStock?: number }[] | null) =>
+  variants?.reduce((s, v) => s + (v.onlineStock || 0), 0) ?? 0;
+
+const offlineStock = (variants?: { offlineStock?: number }[] | null) =>
+  variants?.reduce((s, v) => s + (v.offlineStock || 0), 0) ?? 0;
+
 export function ProductsClient({ products, categories, canManageProducts, canDeleteProducts, canWriteStock }: { products: Product[]; categories: Category[]; canManageProducts: boolean; canDeleteProducts: boolean; canWriteStock: boolean }) {
   const [productList, setProductList] = useState(products);
   const [search, setSearch] = useState("");
@@ -102,15 +111,6 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const totalStock = (variants?: { stock?: number; onlineStock?: number; offlineStock?: number }[] | null) =>
-    variants?.reduce((s, v) => s + (v.onlineStock ?? v.stock ?? 0) + (v.offlineStock ?? 0), 0) ?? 0;
-
-  const onlineStock = (variants?: { onlineStock?: number }[] | null) =>
-    variants?.reduce((s, v) => s + (v.onlineStock || 0), 0) ?? 0;
-
-  const offlineStock = (variants?: { offlineStock?: number }[] | null) =>
-    variants?.reduce((s, v) => s + (v.offlineStock || 0), 0) ?? 0;
 
   const saleVariants = saleProduct?.variants ?? [];
   const selectedSaleVariant = saleVariants.find((v) => v.id === saleVariantId) ?? null;

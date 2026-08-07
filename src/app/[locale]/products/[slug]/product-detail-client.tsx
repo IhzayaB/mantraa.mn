@@ -210,6 +210,14 @@ export function ProductDetailClient({
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             onClick={() => imageCount > 0 && setLightboxOpen(true)}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === " ") && imageCount > 0) {
+                e.preventDefault();
+                setLightboxOpen(true);
+              }
+            }}
+            role="button"
+            tabIndex={imageCount > 0 ? 0 : -1}
           >
             {product.images && product.images.length > 0 ? (
               <Image

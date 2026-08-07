@@ -43,6 +43,11 @@ const UB_DISTRICTS = [
 
 type CheckoutStep = "info" | "payment" | "success";
 
+const validatePhone = (phone: string) => {
+  const cleaned = phone.replace(/[\s-]/g, "");
+  return /^[6-9]\d{7}$/.test(cleaned);
+};
+
 export default function CheckoutClient({
   initialCouponsAvailable,
 }: {
@@ -116,11 +121,6 @@ export default function CheckoutClient({
       sessionStorage.setItem("munsel-checkout-form", JSON.stringify(form));
     } catch {}
   }, [form]);
-
-  const validatePhone = (phone: string) => {
-    const cleaned = phone.replace(/[\s-]/g, "");
-    return /^[6-9]\d{7}$/.test(cleaned);
-  };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();

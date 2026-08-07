@@ -38,6 +38,32 @@ const PRESET_COLORS = [
   "Хөх",
 ];
 
+const generateSlug = (name: string) => {
+  const map: Record<string, string> = {
+    а: "a", б: "b", в: "v", г: "g", д: "d", е: "ye", ё: "yo",
+    ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m",
+    н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t",
+    у: "u", ү: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
+    ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
+  };
+  return name
+    .toLowerCase()
+    .split("")
+    .map((c) => map[c] ?? c)
+    .join("")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
+const purityKey = (v: { customPurity?: boolean; purityLabel?: string; purityValue?: string | number }) => {
+  if (v.customPurity) return "__custom__";
+  if (v.purityLabel && PURITY_PRESETS.some((p) => p.label === v.purityLabel)) return v.purityLabel;
+  if (String(v.purityLabel ?? "").length > 0 || String(v.purityValue ?? "").length > 0) return "__custom__";
+  return "__none__";
+};
+
+const normalizeSku = (value: string) => value.trim().toUpperCase();
+
 const INVENTORY_TYPES = [
   { value: "gold", label: "Алт" },
   { value: "jewelry", label: "Гоёл" },
@@ -109,8 +135,6 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
 
   const [newColor, setNewColor] = useState("");
 
-  const normalizeSku = (value: string) => value.trim().toUpperCase();
-
   const validateVariantSkus = () => {
     const seen = new Set<string>();
     for (const [index, variant] of variants.entries()) {
@@ -154,13 +178,6 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
     );
   };
 
-  // Which purity option is selected for a variant (preset label, custom, or none).
-  const purityKey = (v: { customPurity?: boolean; purityLabel?: string; purityValue?: string | number }) => {
-    if (v.customPurity) return "__custom__";
-    if (v.purityLabel && PURITY_PRESETS.some((p) => p.label === v.purityLabel)) return v.purityLabel;
-    if (String(v.purityLabel ?? "").length > 0 || String(v.purityValue ?? "").length > 0) return "__custom__";
-    return "__none__";
-  };
 
   const applyPurity = (index: number, key: string) => {
     setVariants((prev) =>
@@ -193,28 +210,12 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
       setVariants((prev) => prev.map((v) => ({ ...v, color: "", colorMn: "" })));
       return;
     }
+    const nextOptionsSet = new Set(nextOptions);
     setVariants((prev) =>
-      prev.map((v) => (nextOptions.includes(v.colorMn || v.color) ? v : { ...v, color: "", colorMn: "" }))
+      prev.map((v) => (nextOptionsSet.has(v.colorMn || v.color) ? v : { ...v, color: "", colorMn: "" }))
     );
   };
 
-  // Auto-generate slug from name
-  const generateSlug = (name: string) => {
-    const map: Record<string, string> = {
-      а: "a", б: "b", в: "v", г: "g", д: "d", е: "ye", ё: "yo",
-      ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m",
-      н: "n", о: "o", ө: "u", п: "p", р: "r", с: "s", т: "t",
-      у: "u", ү: "u", ф: "f", х: "kh", ц: "ts", ч: "ch",
-      ш: "sh", щ: "sh", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-    };
-    return name
-      .toLowerCase()
-      .split("")
-      .map((c) => map[c] ?? c)
-      .join("")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -315,9 +316,10 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
             <div className="flex flex-wrap gap-3 mb-4">
               {images.map((img, i) => (
                 <div key={i} className="relative w-24 h-24 rounded-lg overflow-hidden border">
-                  <Image src={img} alt="" fill className="object-contain p-1 bg-secondary/40" />
+                  <Image src={img} alt="" fill sizes="96px" className="object-contain p-1 bg-secondary/40" />
                   <button
                     type="button"
+                    aria-label="Зураг устгах"
                     onClick={() => removeImage(i)}
                     className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5"
                   >
@@ -336,6 +338,7 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
                 )}
                 <input
                   type="file"
+                  aria-label="Бүтээгдэхүүний зураг оруулах"
                   accept="image/*"
                   multiple
                   className="hidden"

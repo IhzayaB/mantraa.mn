@@ -66,6 +66,31 @@ interface Product {
   category?: { nameMn: string } | null;
 }
 
+const normalizeHeader = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[_-]/g, "");
+
+const parseStockInt = (value: unknown): number | undefined => {
+  if (value === null || value === undefined) return undefined;
+  const text = String(value).trim();
+  if (!text) return undefined;
+  const n = Number(text);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.max(0, Math.floor(n));
+};
+
+function downloadImportTemplate() {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ["sku", "variantId", "onlineStock", "offlineStock", "reasonCode", "note"],
+    ["MNS-RING-585-16", "", 5, 2, "correction", "Сарын тооллогын шинэчлэлт"],
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, "stock_import");
+  XLSX.writeFile(wb, "stock-import-template.xlsx");
+}
+
 export default function StockClient({
   initialProducts,
 }: {
@@ -91,25 +116,9 @@ export default function StockClient({
   // variantId → { online, offline }
   const [changes, setChanges] = useState<Record<string, StockDraft>>({});
 
-  const normalizeHeader = (value: string) =>
-    value
-      .toLowerCase()
-      .replace(/\s+/g, "")
-      .replace(/[_-]/g, "");
-
-  const parseStockInt = (value: unknown): number | undefined => {
-    if (value === null || value === undefined) return undefined;
-    const text = String(value).trim();
-    if (!text) return undefined;
-    const n = Number(text);
-    if (!Number.isFinite(n)) return undefined;
-    return Math.max(0, Math.floor(n));
-  };
-
   const getOnline = (v: Variant) => changes[v.id]?.online ?? (v.onlineStock ?? v.stock);
   const getOffline = (v: Variant) => changes[v.id]?.offline ?? (v.offlineStock ?? 0);
   const getTotal = (v: Variant) => getOnline(v) + getOffline(v);
-  const getReserved = (v: Variant) => v.reservedOnlineStock ?? 0;
   const isChanged = (v: Variant) => changes[v.id] !== undefined;
 
   const lowStockCount = useMemo(() => {
@@ -169,16 +178,6 @@ export default function StockClient({
   };
 
   const changedCount = Object.keys(changes).length;
-
-  const downloadImportTemplate = () => {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["sku", "variantId", "onlineStock", "offlineStock", "reasonCode", "note"],
-      ["MNS-RING-585-16", "", 5, 2, "correction", "Сарын тооллогын шинэчлэлт"],
-    ]);
-    XLSX.utils.book_append_sheet(wb, ws, "stock_import");
-    XLSX.writeFile(wb, "stock-import-template.xlsx");
-  };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -574,7 +573,7 @@ export default function StockClient({
           </Button>
           {canWrite && (
             <>
-              <input id="stock-import-file" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImportFile} disabled={importing} />
+              <input id="stock-import-file" aria-label="Нөөцийн файл импортлох" type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImportFile} disabled={importing} />
               <Button type="button" variant="outline" size="sm" className="h-9 shrink-0" disabled={importing} onClick={() => document.getElementById("stock-import-file")?.click()}>
                 {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                 <span className="ml-1.5 hidden sm:inline">Импорт</span>
@@ -657,7 +656,7 @@ export default function StockClient({
                       const online = getOnline(v);
                       const offline = getOffline(v);
                       const total = online + offline;
-                      const reserved = getReserved(v);
+                      const reserved = v.reservedOnlineStock ?? 0;
                       const available = availableOnline(online, reserved);
                       const changed = isChanged(v);
                       const isLow = total <= LOW_STOCK_THRESHOLD;

@@ -75,6 +75,12 @@ const STATUSES = [
 
 const PAGE_SIZE = 15;
 
+const statusColor = (status: string) =>
+  STATUSES.find((s) => s.value === status)?.color || "bg-gray-100 text-gray-700";
+
+const statusLabel = (status: string) =>
+  STATUSES.find((s) => s.value === status)?.label || status;
+
 function CopyButton({ text, label }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = (e: React.MouseEvent) => {
@@ -131,12 +137,6 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
-
-  const statusColor = (status: string) =>
-    STATUSES.find((s) => s.value === status)?.color || "bg-gray-100 text-gray-700";
-
-  const statusLabel = (status: string) =>
-    STATUSES.find((s) => s.value === status)?.label || status;
 
   // Stats
   const stats = useMemo(() => {
@@ -488,7 +488,7 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
         <div className="space-y-3">
           {/* Select all */}
           <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-            <input type="checkbox" checked={selectedIds.size === paginated.length && paginated.length > 0} onChange={toggleSelectAll} />
+            <input type="checkbox" aria-label="Одоогийн хуудсын бүх захиалгыг сонгох" checked={selectedIds.size === paginated.length && paginated.length > 0} onChange={toggleSelectAll} />
             Бүгдийг сонгох
           </label>
 
@@ -503,6 +503,7 @@ export function OrdersClient({ orders: initialOrders }: { orders: Order[] }) {
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"
+                      aria-label={`#${order.orderNumber} захиалгыг сонгох`}
                       className="mt-1.5 shrink-0"
                       checked={selectedIds.has(order.id)}
                       onChange={() => toggleSelect(order.id)}
