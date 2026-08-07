@@ -85,3 +85,10 @@ You can also restore from API:
 ```bash
 POST /api/admin/products/:id/restore
 ```
+
+## Product image guidelines
+
+- Recommended aspect ratio: `3:4` (portrait)
+- Recommended size: `1200×1600` px (or other `3:4` multiples)
+- Upload pipeline keeps max size at `1200×1600` and converts to WebP
+- Storefront product images use contain-fit to avoid cropping important parts

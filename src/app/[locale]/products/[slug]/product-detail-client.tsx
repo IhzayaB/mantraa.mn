@@ -216,7 +216,7 @@ export function ProductDetailClient({
                 src={product.images[selectedImage]}
                 alt={displayName}
                 fill
-                className="object-cover"
+                className="object-contain p-2"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 priority
               />
@@ -259,7 +259,7 @@ export function ProductDetailClient({
                     src={img}
                     alt=""
                     fill
-                    className="object-cover"
+                    className="object-contain p-0.5"
                     sizes="80px"
                   />
                 </button>
@@ -565,7 +565,7 @@ function RecentlyViewed({ currentProductId }: { currentProductId: string }) {
           <Link key={item.id} href={`/products/${item.slug}` as "/products"} className="shrink-0 w-32 sm:w-40">
             <div className="aspect-[3/4] bg-secondary rounded-lg overflow-hidden relative mb-2">
               {item.image && (
-                <Image src={item.image} alt={item.nameMn} fill className="object-cover" sizes="160px" />
+                <Image src={item.image} alt={item.nameMn} fill className="object-contain p-1" sizes="160px" />
               )}
             </div>
             <p className="text-xs sm:text-sm font-medium line-clamp-1">{item.nameMn}</p>

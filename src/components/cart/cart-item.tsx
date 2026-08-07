@@ -39,7 +39,7 @@ export function CartItemRow({ item }: CartItemRowProps) {
             alt={displayName}
             width={80}
             height={80}
-            className="rounded-lg object-cover w-full h-full"
+            className="rounded-lg object-contain p-1 w-full h-full"
             sizes="96px"
           />
         ) : (

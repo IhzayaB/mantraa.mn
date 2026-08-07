@@ -186,7 +186,7 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
                       <TableCell className="pr-0">
                         <div className="relative w-10 h-10 rounded overflow-hidden bg-secondary shrink-0">
                           {product.images?.[0] ? (
-                            <Image src={product.images[0]} alt="" fill className="object-cover" sizes="40px" />
+                            <Image src={product.images[0]} alt="" fill className="object-contain p-0.5" sizes="40px" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">📷</div>
                           )}
@@ -260,7 +260,7 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
                   <div className="flex items-center gap-3">
                     <div className="relative w-12 h-12 rounded overflow-hidden bg-secondary shrink-0">
                       {product.images?.[0] ? (
-                        <Image src={product.images[0]} alt="" fill className="object-cover" sizes="48px" />
+                        <Image src={product.images[0]} alt="" fill className="object-contain p-0.5" sizes="48px" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">📷</div>
                       )}

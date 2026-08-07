@@ -1,11 +1,11 @@
 /**
  * Compress an image file client-side using canvas.
- * Resizes to max 1200×1200 and outputs as WebP at high quality.
+ * Resizes to max 1200×1600 and outputs as WebP at high quality.
  * This keeps the file well under Vercel's 4.5MB function payload limit.
  */
 export function compressImage(
   file: File,
-  { maxWidth = 1200, maxHeight = 1200, quality = 0.92 } = {}
+  { maxWidth = 1200, maxHeight = 1600, quality = 0.92 } = {}
 ): Promise<File> {
   return new Promise((resolve, reject) => {
     const img = new Image();

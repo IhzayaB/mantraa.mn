@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       const result = await cloudinary.uploader.upload(dataUri, {
         folder: CLOUDINARY_FOLDER,
         transformation: [
-          { width: 1200, height: 1200, crop: "limit", quality: "auto", format: "webp" },
+          { width: 1200, height: 1600, crop: "limit", quality: "auto", format: "webp" },
         ],
       });
 

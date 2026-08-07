@@ -360,7 +360,7 @@ export default function EditProductPage({ productId, initialProduct, initialCate
             <div className="flex flex-wrap gap-3 mb-4">
               {images.map((img, i) => (
                 <div key={i} className="relative w-24 h-24 rounded-lg overflow-hidden border">
-                  <Image src={img} alt="" fill className="object-cover" />
+                  <Image src={img} alt="" fill className="object-contain p-1 bg-secondary/40" />
                   <button
                     type="button"
                     onClick={() => removeImage(i)}
@@ -389,6 +389,9 @@ export default function EditProductPage({ productId, initialProduct, initialCate
                 />
               </label>
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Зөвлөмж: 3:4 харьцаатай зураг (жишээ: 1200×1600px) хамгийн сайн харагдана.
+            </p>
           </CardContent>
         </Card>
 

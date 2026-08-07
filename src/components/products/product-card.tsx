@@ -99,7 +99,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
                 fill
                 priority={imagePriority}
                 onError={() => setImgError(true)}
-                className={`object-cover transition-all duration-700 ease-[var(--ease-luxe)] ${
+                className={`object-contain p-1 transition-all duration-700 ease-[var(--ease-luxe)] ${
                   hoverReady && product.images.length > 1
                     ? "group-hover:opacity-0 group-hover:scale-[1.04]"
                     : "group-hover:scale-[1.04]"
@@ -111,7 +111,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
                   src={product.images[1]}
                   alt={displayName}
                   fill
-                  className="object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-700"
+                  className="object-contain p-1 opacity-0 group-hover:opacity-100 transition-opacity duration-700"
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                 />
               )}

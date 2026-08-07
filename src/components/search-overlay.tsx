@@ -232,7 +232,7 @@ export function SearchOverlay({ open, onOpenChange }: SearchOverlayProps) {
                         src={item.image}
                         alt={item.nameMn}
                         fill
-                        className="object-cover"
+                        className="object-contain p-0.5"
                         sizes="48px"
                       />
                     </div>
