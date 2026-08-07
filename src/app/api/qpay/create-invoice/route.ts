@@ -255,10 +255,11 @@ export async function POST(req: NextRequest) {
 
       await reserveOnlineStockForOrder(
         tx,
-        Array.from(variantDemand.entries()).map(([variantId, quantity]) => ({
-          variantId,
-          quantity,
-        }))
+        items.flatMap((item) =>
+          item.variantId
+            ? [{ productId: item.productId, variantId: item.variantId, quantity: item.quantity }]
+            : []
+        )
       );
 
       if (appliedCouponId) {

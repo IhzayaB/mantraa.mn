@@ -351,4 +351,35 @@ describe("PATCH /api/admin/stock", () => {
     expect(mockInsertValues.mock.calls[0][0][0].productId).toBe("p1");
     expect(mockInsertValues.mock.calls[0][0][0].variantId).toBe("v1");
   });
+
+  it("supports offline-sale movement metadata from admin offline sold action", async () => {
+    mockVariantsFindMany.mockResolvedValue([baseVariant]);
+    const { PATCH } = await import("@/app/api/admin/stock/route");
+
+    const res = await PATCH(
+      makeReq({
+        updates: [
+          {
+            id: "v1",
+            mode: "delta",
+            offlineDelta: -2,
+            movementType: "order",
+            channel: "offline-sale",
+            reasonCode: "offline_sale",
+            note: "store counter",
+          },
+        ],
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const setArg = mockUpdateSet.mock.calls[0][0];
+    expect(setArg.offlineStock).toBe(3);
+
+    const movement = mockInsertValues.mock.calls[0][0][0];
+    expect(movement.channel).toBe("offline-sale");
+    expect(movement.movementType).toBe("order");
+    expect(movement.note).toBe("offline_sale: store counter");
+    expect(movement.quantityDelta).toBe(-2);
+  });
 });

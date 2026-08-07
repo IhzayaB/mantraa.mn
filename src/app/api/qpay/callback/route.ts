@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
-import { orders, productVariants } from "@/lib/db/schema";
+import { orders } from "@/lib/db/schema";
 import { checkQPayPayment } from "@/lib/qpay";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { sendOrderConfirmation } from "@/lib/email";
 import { sendOrderSms } from "@/lib/sms";
 import { formatPrice } from "@/lib/utils";
 import { rateLimitAsync, getRateLimitKey } from "@/lib/rate-limit";
+import { applyOrderReservationTransition } from "@/lib/inventory-reservations";
 
 /**
  * Constant-time comparison of the callback secret. When QPAY_CALLBACK_SECRET is
@@ -49,23 +50,7 @@ async function handlePaymentConfirmed(orderNumber: string, paymentId: string) {
       throw new Error("Claimed order not found during payment processing");
     }
 
-    for (const item of claimedWithItems.items) {
-      if (!item.variantId) continue;
-      const updated = await tx
-        .update(productVariants)
-        .set({ stock: sql`${productVariants.stock} - ${item.quantity}` })
-        .where(
-          and(
-            eq(productVariants.id, item.variantId),
-            gte(productVariants.stock, item.quantity)
-          )
-        )
-        .returning({ id: productVariants.id });
-
-      if (updated.length === 0) {
-        throw new Error(`Insufficient stock while confirming payment for variant ${item.variantId}`);
-      }
-    }
+    await applyOrderReservationTransition(tx, claimedOrder.id, "pending", "paid");
 
     await tx
       .update(orders)

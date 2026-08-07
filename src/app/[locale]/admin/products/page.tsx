@@ -14,6 +14,7 @@ export default async function AdminProductsPage() {
 
   const canManageProducts = hasAdminPermission(session, "products.write");
   const canDeleteProducts = hasAdminPermission(session, "products.delete");
+  const canWriteStock = hasAdminPermission(session, "stock.write");
 
   const [allProducts, allCategories] = await Promise.all([
     db.query.products.findMany({
@@ -38,6 +39,7 @@ export default async function AdminProductsPage() {
         variants: {
           columns: {
             id: true,
+            size: true,
             color: true,
             colorMn: true,
             stock: true,
@@ -77,6 +79,9 @@ export default async function AdminProductsPage() {
     category: p.category ? { nameMn: p.category.nameMn } : null,
     variants: (p.variants || []).map((v) => ({
       id: v.id,
+      size: v.size ?? undefined,
+      color: v.color ?? undefined,
+      colorMn: v.colorMn ?? undefined,
       stock: v.stock ?? undefined,
       onlineStock: v.onlineStock ?? undefined,
       offlineStock: v.offlineStock ?? undefined,
@@ -91,6 +96,7 @@ export default async function AdminProductsPage() {
       categories={allCategories}
       canManageProducts={canManageProducts}
       canDeleteProducts={canDeleteProducts}
+      canWriteStock={canWriteStock}
     />
   );
 }

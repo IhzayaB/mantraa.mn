@@ -14,6 +14,7 @@ import { NextRequest } from "next/server";
 const mockAuth = vi.fn();
 const mockOrdersFindFirst = vi.fn();
 const mockOrdersFindMany = vi.fn();
+const mockApplyOrderReservationTransition = vi.fn();
 
 const mockUpdateWhere = vi.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,7 +23,7 @@ let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
 vi.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 vi.mock("@/lib/inventory-reservations", () => ({
-  applyOrderReservationTransition: vi.fn().mockResolvedValue(undefined),
+  applyOrderReservationTransition: (...args: unknown[]) => mockApplyOrderReservationTransition(...args),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -72,6 +73,7 @@ describe("PATCH /api/admin/orders - Update Order Status", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuth.mockResolvedValue({ user: { role: "admin" } });
+    mockApplyOrderReservationTransition.mockResolvedValue(undefined);
     consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -191,6 +193,26 @@ describe("PATCH /api/admin/orders - Update Order Status", () => {
     const setArg = mockUpdateSet.mock.calls[0][0];
     expect(setArg.updatedAt).toBeInstanceOf(Date);
     expect(setArg.updatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+  });
+
+  it("calls reservation transition with from/to statuses", async () => {
+    mockOrdersFindFirst.mockResolvedValue({ id: "o1", status: "pending" });
+    const { PATCH } = await import("@/app/api/admin/orders/route");
+    const res = await PATCH(makeReq({ orderId: "o1", status: "paid" }));
+    expect(res.status).toBe(200);
+    expect(mockApplyOrderReservationTransition).toHaveBeenCalledTimes(1);
+    const call = mockApplyOrderReservationTransition.mock.calls[0];
+    expect(call[1]).toBe("o1");
+    expect(call[2]).toBe("pending");
+    expect(call[3]).toBe("paid");
+  });
+
+  it("does not call reservation transition when status is unchanged", async () => {
+    mockOrdersFindFirst.mockResolvedValue({ id: "o1", status: "pending" });
+    const { PATCH } = await import("@/app/api/admin/orders/route");
+    const res = await PATCH(makeReq({ orderId: "o1", status: "pending" }));
+    expect(res.status).toBe(200);
+    expect(mockApplyOrderReservationTransition).not.toHaveBeenCalled();
   });
 
   it("calls where with the correct orderId", async () => {

@@ -5,6 +5,7 @@ import { Link } from "@/i18n/routing";
 import { auth } from "@/lib/auth";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { FilterPresetsClient } from "./filter-presets-client";
 import { RefreshButton } from "./refresh-button";
 import { storeSettings } from "@/lib/db/schema";
@@ -81,12 +82,18 @@ function formatMovementType(value: string): string {
 
 function formatChannel(value: string): string {
   switch (value) {
+    case "online-sale":
+      return "Онлайн борлуулалт";
+    case "offline-sale":
+      return "Оффлайн борлуулалт";
     case "online":
       return "Онлайн";
     case "offline":
       return "Оффлайн";
     case "admin":
       return "Админ";
+    case "manual":
+      return "Гар";
     case "cycle-count":
       return "Тооллого";
     case "order":
@@ -142,6 +149,7 @@ function buildInventoryHref(filters: {
   channel: string;
   stock: string;
   movement: string;
+  movementChannel: string;
   reason: string;
   aging: string;
 }): string {
@@ -151,6 +159,7 @@ function buildInventoryHref(filters: {
   if (filters.channel !== "all") params.set("channel", filters.channel);
   if (filters.stock !== "all") params.set("stock", filters.stock);
   if (filters.movement !== "all") params.set("movement", filters.movement);
+  if (filters.movementChannel !== "all") params.set("movementChannel", filters.movementChannel);
   if (filters.reason !== "all") params.set("reason", filters.reason);
   if (filters.aging !== "all") params.set("aging", filters.aging);
   const qs = params.toString();
@@ -163,6 +172,221 @@ function csvValue(value: unknown): string {
     return `"${text.replace(/"/g, '""')}"`;
   }
   return text;
+}
+
+function SectionSkeleton({ title, rows = 6 }: { title: string; rows?: number }) {
+  return (
+    <section className="rounded-lg border bg-card overflow-hidden">
+      <div className="p-4 border-b">
+        <h2 className="font-semibold">{title}</h2>
+      </div>
+      <div className="p-4 space-y-2">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="h-5 rounded bg-muted/60 animate-pulse" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function ReservedRiskSection({
+  rawQuery,
+  inventoryTypeFilter,
+  channelFilter,
+  agingFilter,
+  thresholdGold,
+  thresholdJewelry,
+  thresholdCoral,
+  thresholdOther,
+  canManageInventory,
+}: {
+  rawQuery: string;
+  inventoryTypeFilter: string;
+  channelFilter: string;
+  agingFilter: string;
+  thresholdGold: number;
+  thresholdJewelry: number;
+  thresholdCoral: number;
+  thresholdOther: number;
+  canManageInventory: boolean;
+}) {
+  const queryFilterSql = rawQuery
+    ? sql` AND (
+      lower(p.name_mn) LIKE lower(${`%${rawQuery}%`})
+      OR lower(COALESCE(p.name, '')) LIKE lower(${`%${rawQuery}%`})
+    )`
+    : sql``;
+  const typeFilterSql =
+    inventoryTypeFilter !== "all"
+      ? sql` AND p.inventory_type = ${inventoryTypeFilter}`
+      : sql``;
+  const channelFilterSql =
+    channelFilter === "online"
+      ? sql` AND p.is_online = true`
+      : channelFilter === "offline"
+      ? sql` AND p.is_online = false`
+      : sql``;
+  const agingFilterSql =
+    agingFilter === "all"
+      ? sql``
+      : sql` AND CASE
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '30 days' THEN '0-30'
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '60 days' THEN '31-60'
+          WHEN COALESCE((SELECT MAX(im2.created_at) FROM inventory_movements im2 WHERE im2.variant_id = pv.id), p.created_at) >= NOW() - INTERVAL '90 days' THEN '61-90'
+          ELSE '90+'
+        END = ${agingFilter}`;
+
+  const reservedRiskResult = await db.execute(sql`
+    SELECT
+      pv.id,
+      p.id AS product_id,
+      p.name_mn AS product_name,
+      p.inventory_type,
+      pv.sku,
+      pv.size,
+      pv.color_mn,
+      pv.color,
+      pv.online_stock,
+      pv.reserved_online_stock,
+      (pv.online_stock - pv.reserved_online_stock)::int AS available_online_stock,
+      pv.offline_stock,
+      (pv.online_stock + pv.offline_stock)::int AS total_stock
+    FROM product_variants pv
+    JOIN products p ON p.id = pv.product_id
+    WHERE p.active = true
+    ${queryFilterSql}
+    ${typeFilterSql}
+    ${channelFilterSql}
+    ${agingFilterSql}
+    AND pv.reserved_online_stock > 0
+    ORDER BY (pv.online_stock - pv.reserved_online_stock) ASC, pv.reserved_online_stock DESC
+    LIMIT 25
+  `);
+
+  const reservedRisk = sqlRows<{
+    id: string;
+    product_id: string;
+    product_name: string;
+    inventory_type: string | null;
+    sku: string | null;
+    size: string | null;
+    color_mn: string | null;
+    color: string | null;
+    online_stock: number | string | null;
+    reserved_online_stock: number | string | null;
+    available_online_stock: number | string | null;
+    offline_stock: number | string | null;
+    total_stock: number | string | null;
+  }>(reservedRiskResult);
+
+  const thresholdForType = (inventoryType: string | null | undefined): number => {
+    if (inventoryType === "gold") return thresholdGold;
+    if (inventoryType === "jewelry") return thresholdJewelry;
+    if (inventoryType === "coral") return thresholdCoral;
+    return thresholdOther;
+  };
+
+  const reservedRiskCsv = [
+    ["product_name", "inventory_type", "sku", "size", "color", "online_stock", "reserved_online_stock", "available_online_stock", "offline_stock", "total_stock"],
+    ...reservedRisk.map((row) => [
+      row.product_name,
+      row.inventory_type ?? "",
+      row.sku ?? "",
+      row.size ?? "",
+      row.color_mn ?? row.color ?? "",
+      String(row.online_stock ?? 0),
+      String(row.reserved_online_stock ?? 0),
+      String(row.available_online_stock ?? 0),
+      String(row.offline_stock ?? 0),
+      String(row.total_stock ?? 0),
+    ]),
+  ]
+    .map((cols) => cols.map(csvValue).join(","))
+    .join("\n");
+
+  const reservedRiskCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(reservedRiskCsv)}`;
+
+  return (
+    <section className="rounded-lg border bg-card overflow-hidden">
+      <div className="p-4 border-b">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Урьдчилсан авалтын эрсдэлийн жагсаалт</h2>
+          <a
+            href={reservedRiskCsvHref}
+            download="inventory-reserve-risk.csv"
+            className="text-xs rounded border px-2 py-1 hover:bg-muted"
+          >
+            CSV татах
+          </a>
+        </div>
+        <p className="text-xs text-muted-foreground mt-1">Вэбийн боломжит нөөц бага, харин урьдчилан авалттай SKU</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Бараа</th>
+              <th className="text-left px-3 py-2 font-medium">SKU/Хувилбар</th>
+              <th className="text-right px-3 py-2 font-medium">Вэб</th>
+              <th className="text-right px-3 py-2 font-medium">Reserve</th>
+              <th className="text-right px-3 py-2 font-medium">Боломжит</th>
+              <th className="text-right px-3 py-2 font-medium">Дэлгүүр</th>
+              <th className="text-left px-3 py-2 font-medium">Үйлдэл</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reservedRisk.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                  Урьдчилсан авалтын эрсдэлтэй SKU алга байна.
+                </td>
+              </tr>
+            ) : (
+              reservedRisk.slice(0, 15).map((row) => {
+                const available = Number(row.available_online_stock ?? 0);
+                const isRisk = available <= thresholdForType(row.inventory_type);
+                const variantMeta = [
+                  row.sku ? `SKU: ${row.sku}` : null,
+                  row.size ? `Хэмжээ: ${row.size}` : null,
+                  (row.color_mn ?? row.color) ? `Өнгө: ${row.color_mn ?? row.color}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" | ");
+
+                return (
+                  <tr key={row.id} className="border-t">
+                    <td className="px-3 py-2">
+                      <div className="font-medium">{row.product_name}</div>
+                      <div className="text-xs text-muted-foreground">{formatInventoryType(row.inventory_type)}</div>
+                    </td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{variantMeta || "-"}</td>
+                    <td className="px-3 py-2 text-right">{formatInt(row.online_stock)}</td>
+                    <td className="px-3 py-2 text-right">{formatInt(row.reserved_online_stock)}</td>
+                    <td className={`px-3 py-2 text-right ${isRisk ? "text-rose-600 font-semibold" : ""}`}>
+                      {formatInt(row.available_online_stock)}
+                    </td>
+                    <td className="px-3 py-2 text-right">{formatInt(row.offline_stock)}</td>
+                    <td className="px-3 py-2">
+                      {canManageInventory ? (
+                        <Link
+                          href="/admin/stock"
+                          className="inline-flex items-center rounded border px-2 py-1 text-xs hover:bg-muted"
+                        >
+                          Нөөц тохируулах
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Харах</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 export default async function InventoryPage({
@@ -186,6 +410,7 @@ export default async function InventoryPage({
   const rawChannel = readParam(resolvedSearchParams, "channel", "all");
   const rawStock = readParam(resolvedSearchParams, "stock", "all");
   const rawMovement = readParam(resolvedSearchParams, "movement", "all");
+  const rawMovementChannel = readParam(resolvedSearchParams, "movementChannel", "all");
   const rawReason = readParam(resolvedSearchParams, "reason", "all");
   const rawAging = readParam(resolvedSearchParams, "aging", "all");
 
@@ -202,6 +427,9 @@ export default async function InventoryPage({
     rawMovement
   )
     ? rawMovement
+    : "all";
+  const movementChannelFilter = ["all", "online-sale", "offline-sale"].includes(rawMovementChannel)
+    ? rawMovementChannel
     : "all";
   const reasonFilter = rawReason.trim() ? rawReason.trim() : "all";
   const agingFilter = ["all", "0-30", "31-60", "61-90", "90+"].includes(rawAging)
@@ -276,6 +504,10 @@ export default async function InventoryPage({
     movementFilter !== "all"
       ? sql` AND im.movement_type = ${movementFilter}`
       : sql``;
+  const movementChannelFilterSql =
+    movementChannelFilter !== "all"
+      ? sql` AND im.channel = ${movementChannelFilter}`
+      : sql``;
   const reasonFilterSql =
     reasonFilter !== "all"
       ? sql` AND split_part(COALESCE(im.note, ''), ':', 1) = ${reasonFilter}`
@@ -296,8 +528,9 @@ export default async function InventoryPage({
     lowStockResult,
     movementsResult,
     movementReasonResult,
+    saleMovementSummaryResult,
+    reservedOverviewResult,
     agingResult,
-    reservedRiskResult,
   ] = await Promise.all([
     db.execute(sql`
       SELECT
@@ -385,6 +618,7 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${movementFilterSql}
+      ${movementChannelFilterSql}
       ${reasonFilterSql}
       ORDER BY im.created_at DESC
       LIMIT 40
@@ -402,10 +636,41 @@ export default async function InventoryPage({
       ${typeFilterSql}
       ${channelFilterSql}
       ${movementFilterSql}
+      ${movementChannelFilterSql}
       ${reasonFilterSql}
       GROUP BY 1
       ORDER BY movement_count DESC, reason_key ASC
       LIMIT 20
+    `),
+    db.execute(sql`
+      SELECT
+        COALESCE(SUM(CASE WHEN im.channel = 'offline-sale' THEN ABS(im.quantity_delta) ELSE 0 END), 0)::int AS offline_sold_qty,
+        COALESCE(SUM(CASE WHEN im.channel = 'online-sale' THEN ABS(im.quantity_delta) ELSE 0 END), 0)::int AS online_sold_qty
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      WHERE im.movement_type = 'order'
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${channelFilterSql}
+      ${movementFilterSql}
+      ${movementChannelFilterSql}
+      ${reasonFilterSql}
+    `),
+    db.execute(sql`
+      SELECT
+        COALESCE(SUM(pv.reserved_online_stock), 0)::int AS total_reserved_online,
+        COALESCE(SUM((pv.online_stock - pv.reserved_online_stock)), 0)::int AS total_available_online,
+        COUNT(*) FILTER (
+          WHERE (pv.online_stock - pv.reserved_online_stock) <= ${lowThresholdByTypeSql}
+        )::int AS risk_reserved_count
+      FROM product_variants pv
+      JOIN products p ON p.id = pv.product_id
+      WHERE p.active = true
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${channelFilterSql}
+      ${agingFilterSql}
+      AND pv.reserved_online_stock > 0
     `),
     db.execute(sql`
       WITH last_moves AS (
@@ -451,32 +716,6 @@ export default async function InventoryPage({
         ELSE 4
       END
     `),
-    db.execute(sql`
-      SELECT
-        pv.id,
-        p.id AS product_id,
-        p.name_mn AS product_name,
-        p.inventory_type,
-        pv.sku,
-        pv.size,
-        pv.color_mn,
-        pv.color,
-        pv.online_stock,
-        pv.reserved_online_stock,
-        (pv.online_stock - pv.reserved_online_stock)::int AS available_online_stock,
-        pv.offline_stock,
-        (pv.online_stock + pv.offline_stock)::int AS total_stock
-      FROM product_variants pv
-      JOIN products p ON p.id = pv.product_id
-      WHERE p.active = true
-      ${queryFilterSql}
-      ${typeFilterSql}
-      ${channelFilterSql}
-      ${agingFilterSql}
-      AND pv.reserved_online_stock > 0
-      ORDER BY (pv.online_stock - pv.reserved_online_stock) ASC, pv.reserved_online_stock DESC
-      LIMIT 25
-    `),
   ]);
 
   const summary = (sqlRows<{
@@ -512,6 +751,14 @@ export default async function InventoryPage({
     purity_label: string | null;
   }>(movementsResult);
 
+  const saleMovementSummary =
+    sqlRows<{
+      offline_sold_qty: number | string | null;
+      online_sold_qty: number | string | null;
+    }>(saleMovementSummaryResult)[0] ?? null;
+  const offlineSoldQty = Number(saleMovementSummary?.offline_sold_qty ?? 0);
+  const onlineSoldQty = Number(saleMovementSummary?.online_sold_qty ?? 0);
+
   const movementReasons = sqlRows<{
     reason_key: string;
     movement_count: number | string;
@@ -527,21 +774,12 @@ export default async function InventoryPage({
     total_cost_value: number | string;
   }>(agingResult);
 
-  const reservedRisk = sqlRows<{
-    id: string;
-    product_id: string;
-    product_name: string;
-    inventory_type: string | null;
-    sku: string | null;
-    size: string | null;
-    color_mn: string | null;
-    color: string | null;
-    online_stock: number | string | null;
-    reserved_online_stock: number | string | null;
-    available_online_stock: number | string | null;
-    offline_stock: number | string | null;
-    total_stock: number | string | null;
-  }>(reservedRiskResult);
+  const reservedOverview =
+    sqlRows<{
+      total_reserved_online: number | string | null;
+      total_available_online: number | string | null;
+      risk_reserved_count: number | string | null;
+    }>(reservedOverviewResult)[0] ?? null;
 
   const lowStock = sqlRows<{
     id: string;
@@ -574,17 +812,9 @@ export default async function InventoryPage({
   const totalCostValue = Number(summary?.total_cost_value ?? 0);
   const totalMarginValue = totalSaleValue - totalCostValue;
   const marginPercent = totalSaleValue > 0 ? (totalMarginValue / totalSaleValue) * 100 : null;
-  const totalReservedOnline = reservedRisk.reduce(
-    (sum, row) => sum + Number(row.reserved_online_stock ?? 0),
-    0
-  );
-  const totalAvailableOnline = reservedRisk.reduce(
-    (sum, row) => sum + Number(row.available_online_stock ?? 0),
-    0
-  );
-  const riskReservedCount = reservedRisk.filter(
-    (row) => Number(row.available_online_stock ?? 0) <= thresholdForType(row.inventory_type)
-  ).length;
+  const totalReservedOnline = Number(reservedOverview?.total_reserved_online ?? 0);
+  const totalAvailableOnline = Number(reservedOverview?.total_available_online ?? 0);
+  const riskReservedCount = Number(reservedOverview?.risk_reserved_count ?? 0);
 
   const reasonLabelMap: Record<string, string> = {
     purchase: "Худалдан авалт",
@@ -616,6 +846,7 @@ export default async function InventoryPage({
     channel: channelFilter,
     stock: stockFilter,
     movement: movementFilter,
+    movementChannel: movementChannelFilter,
     reason: reasonFilter,
     aging: agingFilter,
   };
@@ -652,7 +883,6 @@ export default async function InventoryPage({
     .join("\n");
 
   const agingCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(agingCsv)}`;
-  const reservedRiskCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(reservedRiskCsv)}`;
 
   return (
     <div className="space-y-6">
@@ -690,7 +920,7 @@ export default async function InventoryPage({
         <FilterPresetsClient userId={session?.user?.id || "unknown"} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Шүүлтүүр</h2>
-          <Link href={buildInventoryHref({ q: "", type: "all", channel: "all", stock: "all", movement: "all", reason: "all", aging: "all" })} className="text-sm text-muted-foreground hover:text-foreground">
+          <Link href={buildInventoryHref({ q: "", type: "all", channel: "all", stock: "all", movement: "all", movementChannel: "all", reason: "all", aging: "all" })} className="text-sm text-muted-foreground hover:text-foreground">
             Бүгдийг цэвэрлэх
           </Link>
         </div>
@@ -707,6 +937,7 @@ export default async function InventoryPage({
           <input type="hidden" name="channel" value={channelFilter} />
           <input type="hidden" name="stock" value={stockFilter} />
           <input type="hidden" name="movement" value={movementFilter} />
+          <input type="hidden" name="movementChannel" value={movementChannelFilter} />
           <input type="hidden" name="reason" value={reasonFilter} />
           <input type="hidden" name="aging" value={agingFilter} />
           <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
@@ -745,6 +976,29 @@ export default async function InventoryPage({
                 key={item.key}
                 href={buildInventoryHref({ ...currentFilters, channel: item.key })}
                 className={`rounded border px-2 py-1 ${channelFilter === item.key ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link
+              href={buildInventoryHref({ ...currentFilters, movement: "order", reason: "all" })}
+              className={`rounded border px-2 py-1 ${movementFilter === "order" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+            >
+              Захиалгын хөдөлгөөн
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <span className="text-muted-foreground">Борлуулалтын суваг:</span>
+            {[
+              { key: "all", label: "Бүгд" },
+              { key: "offline-sale", label: "Оффлайн борлуулалт" },
+              { key: "online-sale", label: "Онлайн борлуулалт" },
+            ].map((item) => (
+              <Link
+                key={item.key}
+                href={buildInventoryHref({ ...currentFilters, movementChannel: item.key, movement: item.key === "all" ? currentFilters.movement : "order", reason: "all" })}
+                className={`rounded border px-2 py-1 ${movementChannelFilter === item.key ? "bg-muted font-medium" : "hover:bg-muted"}`}
               >
                 {item.label}
               </Link>
@@ -864,6 +1118,19 @@ export default async function InventoryPage({
           <p className="text-xs text-muted-foreground">Урьдчилсан авалт өндөртэй SKU</p>
           <p className="text-xl font-semibold mt-1">{formatInt(riskReservedCount)}</p>
           <p className="text-xs text-muted-foreground mt-1">Боломжит вэбийн нөөц ≤ тухайн төрлийн босго</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Оффлайн борлуулалт (жагсаалтын хугацаанд)</p>
+          <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldQty)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Inventory хөдөлгөөний `offline-sale` суваг</p>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Онлайн борлуулалт (жагсаалтын хугацаанд)</p>
+          <p className="text-xl font-semibold mt-1">{formatInt(onlineSoldQty)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Inventory хөдөлгөөний `online-sale` суваг</p>
         </div>
       </div>
 
@@ -1012,85 +1279,19 @@ export default async function InventoryPage({
         </section>
       </div>
 
-      <section className="rounded-lg border bg-card overflow-hidden">
-        <div className="p-4 border-b">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Урьдчилсан авалтын эрсдэлийн жагсаалт</h2>
-            <a
-              href={reservedRiskCsvHref}
-              download="inventory-reserve-risk.csv"
-              className="text-xs rounded border px-2 py-1 hover:bg-muted"
-            >
-              CSV татах
-            </a>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">Вэбийн боломжит нөөц бага, харин урьдчилан авалттай SKU</p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr>
-                <th className="text-left px-3 py-2 font-medium">Бараа</th>
-                <th className="text-left px-3 py-2 font-medium">SKU/Хувилбар</th>
-                <th className="text-right px-3 py-2 font-medium">Вэб</th>
-                <th className="text-right px-3 py-2 font-medium">Reserve</th>
-                <th className="text-right px-3 py-2 font-medium">Боломжит</th>
-                <th className="text-right px-3 py-2 font-medium">Дэлгүүр</th>
-                <th className="text-left px-3 py-2 font-medium">Үйлдэл</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reservedRisk.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
-                    Урьдчилсан авалтын эрсдэлтэй SKU алга байна.
-                  </td>
-                </tr>
-              ) : (
-                reservedRisk.slice(0, 15).map((row) => {
-                  const available = Number(row.available_online_stock ?? 0);
-                  const isRisk = available <= thresholdForType(row.inventory_type);
-                  const variantMeta = [
-                    row.sku ? `SKU: ${row.sku}` : null,
-                    row.size ? `Хэмжээ: ${row.size}` : null,
-                    (row.color_mn ?? row.color) ? `Өнгө: ${row.color_mn ?? row.color}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" | ");
-
-                  return (
-                    <tr key={row.id} className="border-t">
-                      <td className="px-3 py-2">
-                        <div className="font-medium">{row.product_name}</div>
-                        <div className="text-xs text-muted-foreground">{formatInventoryType(row.inventory_type)}</div>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">{variantMeta || "-"}</td>
-                      <td className="px-3 py-2 text-right">{formatInt(row.online_stock)}</td>
-                      <td className="px-3 py-2 text-right">{formatInt(row.reserved_online_stock)}</td>
-                      <td className={`px-3 py-2 text-right ${isRisk ? "text-rose-600 font-semibold" : ""}`}>
-                        {formatInt(row.available_online_stock)}
-                      </td>
-                      <td className="px-3 py-2 text-right">{formatInt(row.offline_stock)}</td>
-                      <td className="px-3 py-2">
-                        {canManageInventory ? (
-                          <Link
-                            href="/admin/stock"
-                            className="inline-flex items-center rounded border px-2 py-1 text-xs hover:bg-muted"
-                          >
-                            Нөөц тохируулах
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Харах</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Suspense fallback={<SectionSkeleton title="Урьдчилсан авалтын эрсдэлийн жагсаалт" rows={8} />}>
+        <ReservedRiskSection
+          rawQuery={rawQuery}
+          inventoryTypeFilter={inventoryTypeFilter}
+          channelFilter={channelFilter}
+          agingFilter={agingFilter}
+          thresholdGold={thresholdGold}
+          thresholdJewelry={thresholdJewelry}
+          thresholdCoral={thresholdCoral}
+          thresholdOther={thresholdOther}
+          canManageInventory={canManageInventory}
+        />
+      </Suspense>
 
       <section className="rounded-lg border bg-card overflow-hidden">
         <div className="p-4 border-b">

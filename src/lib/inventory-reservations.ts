@@ -8,21 +8,27 @@ type TxLike = {
 };
 
 type VariantQuantity = {
+  productId: string;
   variantId: string;
   quantity: number;
 };
 
 function normalizeVariantQuantities(items: VariantQuantity[]): VariantQuantity[] {
-  const map = new Map<string, number>();
+  const map = new Map<string, { productId: string; quantity: number }>();
   for (const item of items) {
-    if (!item.variantId || !Number.isFinite(item.quantity) || item.quantity <= 0) {
+    if (!item.productId || !item.variantId || !Number.isFinite(item.quantity) || item.quantity <= 0) {
       continue;
     }
-    map.set(item.variantId, (map.get(item.variantId) ?? 0) + Math.floor(item.quantity));
+    const prev = map.get(item.variantId);
+    map.set(item.variantId, {
+      productId: prev?.productId ?? item.productId,
+      quantity: (prev?.quantity ?? 0) + Math.floor(item.quantity),
+    });
   }
-  return Array.from(map.entries()).map(([variantId, quantity]) => ({
+  return Array.from(map.entries()).map(([variantId, entry]) => ({
+    productId: entry.productId,
     variantId,
-    quantity,
+    quantity: entry.quantity,
   }));
 }
 
@@ -72,11 +78,15 @@ export async function reserveOnlineStockForOrder(
   tx: TxLike,
   items: VariantQuantity[]
 ) {
-  const grouped = normalizeVariantQuantities(items);
+  const grouped = normalizeVariantQuantities(items.map((item) => ({
+    productId: item.productId,
+    variantId: item.variantId,
+    quantity: item.quantity,
+  })));
   for (const item of grouped) {
     await reserveVariant(tx, item.variantId, item.quantity);
   }
-  return grouped;
+  return grouped.map(({ variantId, quantity }) => ({ variantId, quantity }));
 }
 
 export async function getOrderVariantQuantities(
@@ -84,20 +94,55 @@ export async function getOrderVariantQuantities(
   orderId: string
 ): Promise<VariantQuantity[]> {
   const result = await tx.execute(sql`
-    SELECT variant_id, SUM(quantity)::int AS quantity
+    SELECT product_id, variant_id, SUM(quantity)::int AS quantity
     FROM order_items
     WHERE order_id = ${orderId}
       AND variant_id IS NOT NULL
-    GROUP BY variant_id
+      AND product_id IS NOT NULL
+    GROUP BY product_id, variant_id
   `);
 
-  return sqlRows<{ variant_id: string; quantity: number }>(result)
-    .filter((r) => !!r.variant_id && Number.isFinite(Number(r.quantity)))
+  return sqlRows<{ product_id: string; variant_id: string; quantity: number }>(result)
+    .filter((r) => !!r.product_id && !!r.variant_id && Number.isFinite(Number(r.quantity)))
     .map((r) => ({
+      productId: r.product_id,
       variantId: r.variant_id,
       quantity: Math.max(0, Math.floor(Number(r.quantity))),
     }))
     .filter((r) => r.quantity > 0);
+}
+
+async function logOnlineOrderSaleMovements(
+  tx: TxLike,
+  orderId: string,
+  items: VariantQuantity[]
+) {
+  for (const item of items) {
+    await tx.execute(sql`
+      INSERT INTO inventory_movements (
+        product_id,
+        variant_id,
+        order_id,
+        movement_type,
+        quantity_delta,
+        weight_delta_grams,
+        channel,
+        note,
+        created_by
+      )
+      VALUES (
+        ${item.productId},
+        ${item.variantId},
+        ${orderId},
+        'order',
+        ${-item.quantity},
+        0,
+        'online-sale',
+        NULL,
+        NULL
+      )
+    `);
+  }
 }
 
 export async function applyOrderReservationTransition(
@@ -119,6 +164,7 @@ export async function applyOrderReservationTransition(
     for (const item of quantities) {
       await commitVariantReservation(tx, item.variantId, item.quantity);
     }
+    await logOnlineOrderSaleMovements(tx, orderId, quantities);
     return { action: "commit" as const, affectedVariants: quantities.length };
   }
 

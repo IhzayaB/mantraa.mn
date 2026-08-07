@@ -9,18 +9,27 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Pencil, Search, ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";
+import { Plus, Pencil, Search, ChevronLeft, ChevronRight, ArrowUpDown, Loader2 } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import Image from "next/image";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { formatPrice } from "@/lib/utils";
 import { DeleteProductButton } from "./delete-product-button";
+import { toast } from "sonner";
 
 interface Product {
   id: string;
@@ -34,7 +43,7 @@ interface Product {
   images?: string[] | null;
   createdAt?: string;
   category?: { nameMn: string } | null;
-  variants?: { id: string; stock?: number; onlineStock?: number; offlineStock?: number; totalWeightGrams?: string }[] | null;
+  variants?: { id: string; size?: string; color?: string; colorMn?: string; stock?: number; onlineStock?: number; offlineStock?: number; totalWeightGrams?: string }[] | null;
   hasColorCategory?: boolean;
   colorOptions?: string[];
 }
@@ -46,15 +55,21 @@ interface Category {
 
 const PAGE_SIZE = 15;
 
-export function ProductsClient({ products, categories, canManageProducts, canDeleteProducts }: { products: Product[]; categories: Category[]; canManageProducts: boolean; canDeleteProducts: boolean }) {
+export function ProductsClient({ products, categories, canManageProducts, canDeleteProducts, canWriteStock }: { products: Product[]; categories: Category[]; canManageProducts: boolean; canDeleteProducts: boolean; canWriteStock: boolean }) {
+  const [productList, setProductList] = useState(products);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [activeFilter, setActiveFilter] = useState("all");
   const [sortBy, setSortBy] = useState<"newest" | "oldest" | "price_high" | "price_low" | "name">("newest");
   const [page, setPage] = useState(1);
+  const [saleProduct, setSaleProduct] = useState<Product | null>(null);
+  const [saleVariantId, setSaleVariantId] = useState("");
+  const [saleQuantity, setSaleQuantity] = useState("1");
+  const [saleNote, setSaleNote] = useState("");
+  const [sellingOffline, setSellingOffline] = useState(false);
 
   const filtered = useMemo(() => {
-    let result = products;
+    let result = productList;
     if (categoryFilter !== "all") {
       result = result.filter((p) => {
         const catName = p.category?.nameMn;
@@ -82,20 +97,98 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
       }
     });
     return result;
-  }, [products, search, categoryFilter, activeFilter, sortBy, categories]);
+  }, [productList, search, categoryFilter, activeFilter, sortBy, categories]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const totalStock = (variants?: { stock?: number; onlineStock?: number; offlineStock?: number }[] | null) =>
-    variants?.reduce((s, v) => s + (v.stock || 0), 0) ?? 0;
+    variants?.reduce((s, v) => s + (v.onlineStock ?? v.stock ?? 0) + (v.offlineStock ?? 0), 0) ?? 0;
 
   const onlineStock = (variants?: { onlineStock?: number }[] | null) =>
     variants?.reduce((s, v) => s + (v.onlineStock || 0), 0) ?? 0;
 
   const offlineStock = (variants?: { offlineStock?: number }[] | null) =>
     variants?.reduce((s, v) => s + (v.offlineStock || 0), 0) ?? 0;
+
+  const saleVariants = saleProduct?.variants ?? [];
+  const selectedSaleVariant = saleVariants.find((v) => v.id === saleVariantId) ?? null;
+  const selectedOfflineStock = selectedSaleVariant?.offlineStock ?? 0;
+
+  const openOfflineSoldDialog = (product: Product) => {
+    const variants = product.variants ?? [];
+    const preferred = variants.find((v) => (v.offlineStock ?? 0) > 0) ?? variants[0];
+    if (!preferred) {
+      toast.error("Хувилбар олдсонгүй");
+      return;
+    }
+    setSaleProduct(product);
+    setSaleVariantId(preferred.id);
+    setSaleQuantity("1");
+    setSaleNote("");
+  };
+
+  const applyOfflineSold = async () => {
+    if (!saleProduct || !saleVariantId) return;
+    const qty = Math.max(1, Math.floor(Number(saleQuantity) || 0));
+
+    if (!selectedSaleVariant) {
+      toast.error("Хувилбар сонгоно уу");
+      return;
+    }
+    if (qty > selectedOfflineStock) {
+      toast.error("Оффлайн нөөц хүрэлцэхгүй байна");
+      return;
+    }
+
+    setSellingOffline(true);
+    try {
+      const res = await fetch("/api/admin/stock", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updates: [
+            {
+              id: saleVariantId,
+              mode: "delta",
+              offlineDelta: -qty,
+              movementType: "order",
+              channel: "offline-sale",
+              reasonCode: "offline_sale",
+              note: saleNote.trim() || undefined,
+            },
+          ],
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Оффлайн борлуулалт бүртгэхэд алдаа гарлаа");
+      }
+
+      setProductList((prev) =>
+        prev.map((p) => {
+          if (p.id !== saleProduct.id) return p;
+          return {
+            ...p,
+            variants: (p.variants ?? []).map((v) =>
+              v.id === saleVariantId
+                ? { ...v, offlineStock: Math.max(0, (v.offlineStock ?? 0) - qty) }
+                : v
+            ),
+          };
+        })
+      );
+
+      toast.success("Оффлайн борлуулалт бүртгэгдлээ");
+      setSaleProduct(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Оффлайн борлуулалт бүртгэхэд алдаа гарлаа");
+    } finally {
+      setSellingOffline(false);
+    }
+  };
 
   return (
     <div>
@@ -224,6 +317,16 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
+                          {canWriteStock ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openOfflineSoldDialog(product)}
+                              disabled={stockOffline <= 0}
+                            >
+                              Оффлайн зарсан
+                            </Button>
+                          ) : null}
                           {canManageProducts ? (
                             <Button variant="ghost" size="icon" render={<Link href={`/admin/products/${product.id}/edit`} />}>
                               <Pencil className="h-4 w-4" />
@@ -284,6 +387,17 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      {canWriteStock ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-9"
+                          onClick={() => openOfflineSoldDialog(product)}
+                          disabled={stockOffline <= 0}
+                        >
+                          Оффлайн зарсан
+                        </Button>
+                      ) : null}
                       {canManageProducts ? (
                         <Button variant="ghost" size="icon" className="h-9 w-9" render={<Link href={`/admin/products/${product.id}/edit`} />}>
                           <Pencil className="h-4 w-4" />
@@ -315,6 +429,71 @@ export function ProductsClient({ products, categories, canManageProducts, canDel
           </div>
         </div>
       )}
+
+      <Dialog open={!!saleProduct} onOpenChange={(open) => !open && setSaleProduct(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Оффлайн борлуулалт бүртгэх</DialogTitle>
+            <DialogDescription>
+              {saleProduct ? `${saleProduct.nameMn} бараанаас борлуулсан тоо оруулна уу.` : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm mb-1.5">Хувилбар</p>
+              <Select value={saleVariantId} onValueChange={(v) => v && setSaleVariantId(v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Хувилбар сонгох" />
+                </SelectTrigger>
+                <SelectContent>
+                  {saleVariants.map((variant, index) => {
+                    const labelParts = [variant.size, variant.colorMn || variant.color]
+                      .filter((part) => Boolean(part && part.trim().length > 0));
+                    const label = labelParts.length > 0 ? labelParts.join(" • ") : `Хувилбар ${index + 1}`;
+                    return (
+                      <SelectItem key={variant.id} value={variant.id}>
+                        {label} — Оффлайн: {variant.offlineStock ?? 0}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <p className="text-sm mb-1.5">Борлуулсан тоо</p>
+              <Input
+                type="number"
+                min={1}
+                max={Math.max(1, selectedOfflineStock)}
+                value={saleQuantity}
+                onChange={(e) => setSaleQuantity(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground mt-1">Оффлайн үлдэгдэл: {selectedOfflineStock}</p>
+            </div>
+
+            <div>
+              <p className="text-sm mb-1.5">Тэмдэглэл (сонголттой)</p>
+              <Input
+                value={saleNote}
+                onChange={(e) => setSaleNote(e.target.value)}
+                placeholder="Жишээ: Дэлгүүр дээр шууд борлуулалт"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSaleProduct(null)} disabled={sellingOffline}>
+              Болих
+            </Button>
+            <Button onClick={applyOfflineSold} disabled={sellingOffline || !saleVariantId || selectedOfflineStock <= 0}>
+              {sellingOffline && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Борлуулалт бүртгэх
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
