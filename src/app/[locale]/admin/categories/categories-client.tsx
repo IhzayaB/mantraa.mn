@@ -54,6 +54,7 @@ export default function CategoriesClient({
     setLoading(true);
     try {
       const res = await fetch("/api/admin/categories");
+      if (!res.ok) throw new Error("Failed to fetch categories");
       const data = await res.json();
       setCategories(data);
     } catch {

@@ -61,9 +61,8 @@ export default function ResetPasswordPage() {
           confirmPassword: passwords.confirmPassword,
         }),
       });
-
-      const data = await res.json().catch(() => null);
       if (!res.ok) {
+        const data = await res.json().catch(() => null);
         throw new Error(data?.error || t("resetConfirmError"));
       }
 

@@ -16,6 +16,13 @@ import { formatPrice } from "@/lib/utils";
 import { Search, Users, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Loader2, ArrowUpDown, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
+const customerDateFormatter = new Intl.DateTimeFormat("mn-MN", {
+  timeZone: "Asia/Ulaanbaatar",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 interface CustomerOrder {
   id: string;
   orderNumber: string;
@@ -214,7 +221,7 @@ export default function CustomersClient({
                 {expandedId === c.id && (
                   <div className="mt-3 pt-3 border-t">
                     <div className="flex gap-4 text-xs text-muted-foreground mb-3">
-                      <span>Бүртгэсэн: {new Date(c.createdAt).toLocaleDateString("mn-MN")}</span>
+                      <span>Бүртгэсэн: {customerDateFormatter.format(new Date(c.createdAt))}</span>
                       <span>Захиалга: {c.orderCount}</span>
                       {c.phone && <span>Утас: {c.phone}</span>}
                     </div>
@@ -254,7 +261,7 @@ export default function CustomersClient({
                               </div>
                               <div className="flex items-center gap-3">
                                 <span className="font-medium text-xs">{formatPrice(o.total)}</span>
-                                <span className="text-[10px] text-muted-foreground">{new Date(o.createdAt).toLocaleDateString("mn-MN")}</span>
+                                <span className="text-[10px] text-muted-foreground">{customerDateFormatter.format(new Date(o.createdAt))}</span>
                               </div>
                             </div>
                           );

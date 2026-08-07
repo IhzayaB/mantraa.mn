@@ -163,37 +163,3 @@ export async function sendInfoEmail(data: InfoEmailData) {
   );
 }
 
-interface BulkInfoEmailInput {
-  to: string[];
-  subject: string;
-  html: string;
-  replyTo?: string;
-}
-
-export async function sendInfoEmails(data: BulkInfoEmailInput) {
-  const uniqueRecipients = Array.from(
-    new Set(data.to.map((email) => email.trim()).filter(Boolean))
-  );
-
-  const results = await Promise.all(
-    uniqueRecipients.map((recipient) =>
-      sendInfoEmail({
-        to: recipient,
-        subject: data.subject,
-        html: data.html,
-        replyTo: data.replyTo,
-      }).then((result) => ({ recipient, ...result }))
-    )
-  );
-
-  const sent = results.filter((r) => r.success).length;
-  const failed = results.length - sent;
-
-  return {
-    success: failed === 0,
-    sent,
-    failed,
-    total: results.length,
-    results,
-  };
-}

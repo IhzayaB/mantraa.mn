@@ -13,6 +13,16 @@ import {
 } from "@/components/ui/select";
 import { Activity, Loader2, Plus, Pencil, Trash2 } from "lucide-react";
 
+const activityDateTimeFormatter = new Intl.DateTimeFormat("mn-MN", {
+  timeZone: "Asia/Ulaanbaatar",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 interface AuditLog {
   id: string;
   userName: string | null;
@@ -130,7 +140,7 @@ export default function ActivityClient({
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {log.userName || "Тодорхойгүй"} •{" "}
-                      {new Date(log.createdAt).toLocaleString("mn-MN")}
+                      {activityDateTimeFormatter.format(new Date(log.createdAt))}
                     </p>
                   </div>
                 </CardContent>

@@ -255,8 +255,11 @@ export default function EditProductPage({ productId, initialProduct, initialCate
 
     try {
       const res = await fetch("/api/upload", { method: "POST", body: formData });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Upload failed");
+      }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload failed");
       setImages([...images, ...data.urls]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Зураг оруулахад алдаа гарлаа");

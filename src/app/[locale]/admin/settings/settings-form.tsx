@@ -108,9 +108,8 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(passwordForm),
       });
-
-      const data = await res.json().catch(() => null);
       if (!res.ok) {
+        const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Нууц үг солиход алдаа гарлаа");
       }
 

@@ -177,6 +177,9 @@ export default function CheckoutClient({
   const checkPaymentStatus = useCallback(async (manual = false) => {
     try {
       const res = await fetch(`/api/qpay/callback?order=${orderNumber}&invoice=${invoiceId}`);
+      if (!res.ok) {
+        throw new Error(`Payment check failed: ${res.status}`);
+      }
       const data = await res.json();
 
       if (data.paid) {
@@ -217,11 +220,12 @@ export default function CheckoutClient({
     setCouponLoading(true);
     try {
       const res = await fetch(`/api/qpay/create-invoice/coupon?code=${encodeURIComponent(couponCode.trim().toUpperCase())}&subtotal=${getTotalPrice()}`);
-      const data = await res.json();
       if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
         toast.error(data.error || t("couponNotFound"));
         return;
       }
+      const data = await res.json();
       setAppliedCoupon(data);
       toast.success(`${t("couponSuccess")}: -${formatPrice(data.discount)}`);
     } catch {

@@ -84,14 +84,6 @@ export async function rateLimitAsync(
   return inMemoryRateLimit(key, limit, windowMs);
 }
 
-// Synchronous wrapper (uses in-memory only — for backward compat)
-export function rateLimit(
-  key: string,
-  { limit = 10, windowMs = 60_000 }: { limit?: number; windowMs?: number } = {}
-): { success: boolean; remaining: number } {
-  return inMemoryRateLimit(key, limit, windowMs);
-}
-
 export function getRateLimitKey(request: Request, prefix: string): string {
   // Prefer the platform-provided client IP (set by Vercel's proxy and not
   // client-spoofable) before falling back to the leftmost X-Forwarded-For hop.

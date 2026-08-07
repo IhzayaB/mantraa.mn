@@ -2,9 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
-import { Loader2, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { Link } from "@/i18n/routing";
+
+const orderDateFormatter = new Intl.DateTimeFormat("mn-MN", {
+  timeZone: "Asia/Ulaanbaatar",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
 
 interface OrderItem {
   id: string;
@@ -83,7 +90,7 @@ export function AccountOrdersClient({ orders, needsLogin }: AccountOrdersClientP
                       #{order.orderNumber}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(order.createdAt).toLocaleDateString("mn-MN")}
+                      {orderDateFormatter.format(new Date(order.createdAt))}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 sm:gap-3">
@@ -123,11 +130,3 @@ export function AccountOrdersClient({ orders, needsLogin }: AccountOrdersClientP
   );
 }
 
-// Keep named export for loading state used by the parent layout
-export function OrdersLoadingFallback() {
-  return (
-    <div className="container mx-auto px-4 py-16 text-center">
-      <Loader2 className="h-8 w-8 animate-spin mx-auto" />
-    </div>
-  );
-}

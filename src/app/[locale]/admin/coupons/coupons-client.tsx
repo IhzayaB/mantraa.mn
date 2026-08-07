@@ -11,6 +11,13 @@ import { Loader2, Plus, Trash2, ToggleLeft, ToggleRight, Pencil, X } from "lucid
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils";
 
+const couponDateFormatter = new Intl.DateTimeFormat("mn-MN", {
+  timeZone: "Asia/Ulaanbaatar",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 interface Coupon {
   id: string;
   code: string;
@@ -47,6 +54,7 @@ export default function CouponsClient({
     setLoading(true);
     try {
       const res = await fetch("/api/admin/coupons");
+      if (!res.ok) throw new Error("Failed to fetch coupons");
       setCoupons(await res.json());
     } catch {
       toast.error("Купон ачаалахад алдаа гарлаа");
@@ -241,7 +249,7 @@ export default function CouponsClient({
                         {c.type === "percent" ? `${c.value}%` : formatPrice(c.value)} хямдрал
                         {c.minOrderAmount ? ` • Доод ${formatPrice(c.minOrderAmount)}` : ""}
                         {c.maxUses ? ` • ${c.usedCount}/${c.maxUses} ашиглагдсан` : ` • ${c.usedCount} удаа`}
-                        {c.expiresAt ? ` • ${new Date(c.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : ""}
+                        {c.expiresAt ? ` • ${couponDateFormatter.format(new Date(c.expiresAt))} хүртэл` : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">

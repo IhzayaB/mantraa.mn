@@ -160,8 +160,11 @@ export default function CycleCountClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entries: changedEntries, apply: false }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || "Preview алдаа");
+      }
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Preview алдаа");
       setPreview((data?.diffs ?? []) as PreviewDiff[]);
       toast.success(`Preview бэлэн: ${data?.summary?.changedRows ?? 0} мөр өөрчлөгдөнө`);
     } catch (error) {
@@ -186,8 +189,11 @@ export default function CycleCountClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entries: changedEntries, apply: true }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || "Apply алдаа");
+      }
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Apply алдаа");
       toast.success(`Амжилттай: ${data?.applied ?? 0} мөр тулгагдлаа`);
       window.location.reload();
     } catch (error) {
