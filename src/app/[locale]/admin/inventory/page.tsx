@@ -864,24 +864,6 @@ export default async function InventoryPage({
     .map((cols) => cols.map(csvValue).join(","))
     .join("\n");
 
-  const reservedRiskCsv = [
-    ["product_name", "inventory_type", "sku", "size", "color", "online_stock", "reserved_online_stock", "available_online_stock", "offline_stock", "total_stock"],
-    ...reservedRisk.map((row) => [
-      row.product_name,
-      row.inventory_type ?? "",
-      row.sku ?? "",
-      row.size ?? "",
-      row.color_mn ?? row.color ?? "",
-      String(row.online_stock ?? 0),
-      String(row.reserved_online_stock ?? 0),
-      String(row.available_online_stock ?? 0),
-      String(row.offline_stock ?? 0),
-      String(row.total_stock ?? 0),
-    ]),
-  ]
-    .map((cols) => cols.map(csvValue).join(","))
-    .join("\n");
-
   const agingCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(agingCsv)}`;
 
   return (

@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
 
       await reserveOnlineStockForOrder(
         tx,
-        items.flatMap((item) =>
+        items.flatMap((item: { productId: string; variantId?: string; quantity: number }) =>
           item.variantId
             ? [{ productId: item.productId, variantId: item.variantId, quantity: item.quantity }]
             : []
