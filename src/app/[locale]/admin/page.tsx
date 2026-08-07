@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { products, orders, orderItems, users, productVariants } from "@/lib/db/schema";
+import { products, orders, orderItems, users, productVariants, inventoryMovements } from "@/lib/db/schema";
 import { count, eq, sql, and, gte, isNull } from "drizzle-orm";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,9 +31,11 @@ export default async function AdminDashboardPage() {
     [productCount],
     [orderCount],
     [userCount],
-    [revenue],
+    [onlineRevenue],
+    [offlineRevenue],
     [weekOrders],
-    [monthRevenue],
+    [monthOnlineRevenue],
+    [monthOfflineRevenue],
     [inventorySummary],
     statusBreakdown,
     topProducts,
@@ -49,6 +51,17 @@ export default async function AdminDashboardPage() {
       .from(orders)
       .where(and(eq(orders.status, "paid"), isNull(orders.deletedAt))),
     db
+      .select({ total: sql<string>`COALESCE(SUM(ABS(${inventoryMovements.quantityDelta}) * COALESCE(${products.price}::numeric, 0)), 0)` })
+      .from(inventoryMovements)
+      .innerJoin(products, eq(inventoryMovements.productId, products.id))
+      .where(
+        and(
+          eq(inventoryMovements.channel, "offline-sale"),
+          eq(inventoryMovements.movementType, "order"),
+          sql`${inventoryMovements.quantityDelta} < 0`
+        )
+      ),
+    db
       .select({ count: count() })
       .from(orders)
       .where(and(gte(orders.createdAt, sevenDaysAgo), isNull(orders.deletedAt))),
@@ -56,6 +69,18 @@ export default async function AdminDashboardPage() {
       .select({ total: sql<string>`COALESCE(SUM(${orders.total}::numeric), 0)` })
       .from(orders)
       .where(and(eq(orders.status, "paid"), gte(orders.createdAt, thirtyDaysAgo), isNull(orders.deletedAt))),
+    db
+      .select({ total: sql<string>`COALESCE(SUM(ABS(${inventoryMovements.quantityDelta}) * COALESCE(${products.price}::numeric, 0)), 0)` })
+      .from(inventoryMovements)
+      .innerJoin(products, eq(inventoryMovements.productId, products.id))
+      .where(
+        and(
+          eq(inventoryMovements.channel, "offline-sale"),
+          eq(inventoryMovements.movementType, "order"),
+          sql`${inventoryMovements.quantityDelta} < 0`,
+          gte(inventoryMovements.createdAt, thirtyDaysAgo)
+        )
+      ),
     // Inventory quick summary for the dashboard panel
     db
       .select({
@@ -128,6 +153,14 @@ export default async function AdminDashboardPage() {
     statusBreakdown.map((s) => [s.status, s.count])
   );
 
+  const onlineRevenueTotal = Number(onlineRevenue?.total ?? 0);
+  const offlineRevenueTotal = Number(offlineRevenue?.total ?? 0);
+  const totalRevenue = onlineRevenueTotal + offlineRevenueTotal;
+
+  const monthOnlineRevenueTotal = Number(monthOnlineRevenue?.total ?? 0);
+  const monthOfflineRevenueTotal = Number(monthOfflineRevenue?.total ?? 0);
+  const monthRevenueTotal = monthOnlineRevenueTotal + monthOfflineRevenueTotal;
+
   const maxDailyRevenue = Math.max(
     ...dailyRevenue.map((d) => Number(d.revenue)),
     1
@@ -152,9 +185,15 @@ export default async function AdminDashboardPage() {
               <span className="text-xs sm:text-sm text-muted-foreground">Нийт орлого</span>
               <TrendingUp className="h-4 w-4 text-green-500" />
             </div>
-            <p className="text-xl sm:text-2xl font-bold">{formatPrice(revenue.total)}</p>
+            <p className="text-xl sm:text-2xl font-bold">{formatPrice(String(totalRevenue))}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              Сар: {formatPrice(monthRevenue.total)}
+              Сар: {formatPrice(String(monthRevenueTotal))}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Онлайн: {formatPrice(String(onlineRevenueTotal))} | Оффлайн: {formatPrice(String(offlineRevenueTotal))}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Сар (Он/Оф): {formatPrice(String(monthOnlineRevenueTotal))} / {formatPrice(String(monthOfflineRevenueTotal))}
             </p>
           </CardContent>
         </Card>
