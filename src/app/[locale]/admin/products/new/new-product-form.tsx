@@ -24,26 +24,10 @@ import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
 import Image from "next/image";
 
-const SIZES = [
-  "",
-  "45",
-  "48",
-  "50",
-  "52",
-  "54",
-  "56",
-  "58",
-  "60",
-  "62",
-  "Чөлөөт",
-  "S",
-  "M",
-  "L",
-];
-
 const PRESET_COLORS = [
   "Цагаан",
   "Улбар шар",
+  "Бор",
   "Хар",
   "Саарал",
   "Ягаан",
@@ -57,6 +41,7 @@ const PRESET_COLORS = [
 const INVENTORY_TYPES = [
   { value: "gold", label: "Алт" },
   { value: "jewelry", label: "Гоёл" },
+  { value: "silver_stone", label: "Мөнгө чулуу" },
   { value: "coral", label: "Шүр" },
   { value: "other", label: "Бусад" },
 ];
@@ -657,21 +642,11 @@ export default function NewProductPage({ initialCategories }: NewProductPageProp
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <Label className="text-xs">Хэмжээ</Label>
-                    <Select
-                      value={variant.size || "__none__"}
-                      onValueChange={(v) => updateVariant(i, "size", v === "__none__" ? "" : (v ?? ""))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SIZES.map((s) => (
-                          <SelectItem key={s || "__none__"} value={s || "__none__"}>
-                            {s || "Хэмжээгүй"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Input
+                      value={variant.size}
+                      onChange={(e) => updateVariant(i, "size", e.target.value)}
+                      placeholder="Ж: 0.1mm, 0.6mm, 58"
+                    />
                   </div>
                   <div>
                     <Label className="text-xs">Өнгө</Label>

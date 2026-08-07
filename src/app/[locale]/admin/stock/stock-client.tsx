@@ -613,7 +613,15 @@ export default function StockClient({
             const productTotal = product.variants.reduce((s, v) => s + getTotal(v), 0);
             const productChanged = product.variants.some((v) => isChanged(v));
             const productLow = product.variants.some((v) => getTotal(v) <= LOW_STOCK_THRESHOLD && !isChanged(v));
-            const typeLabel = product.inventoryType === "gold" ? "Алт" : product.inventoryType === "coral" ? "Шүр" : product.inventoryType === "jewelry" ? "Гоёл" : product.inventoryType ?? null;
+            const typeLabel = product.inventoryType === "gold"
+              ? "Алт"
+              : product.inventoryType === "silver_stone"
+              ? "Мөнгө чулуу"
+              : product.inventoryType === "coral"
+              ? "Шүр"
+              : product.inventoryType === "jewelry"
+              ? "Гоёл"
+              : product.inventoryType ?? null;
 
             return (
               <Card key={product.id} className={productChanged ? "border-primary/40 ring-1 ring-primary/20" : productLow ? "border-amber-300/60" : ""}>

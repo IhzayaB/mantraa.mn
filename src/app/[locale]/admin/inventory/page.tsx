@@ -54,6 +54,8 @@ function formatInventoryType(value: string | null | undefined): string {
       return "Алт";
     case "jewelry":
       return "Гоёл";
+    case "silver_stone":
+      return "Мөнгө чулуу";
     case "coral":
       return "Шүр";
     case "other":
@@ -152,6 +154,9 @@ function buildInventoryHref(filters: {
   movementChannel: string;
   reason: string;
   aging: string;
+  tab?: string;
+  soldFrom?: string;
+  soldTo?: string;
 }): string {
   const params = new URLSearchParams();
   if (filters.q.trim()) params.set("q", filters.q.trim());
@@ -162,8 +167,18 @@ function buildInventoryHref(filters: {
   if (filters.movementChannel !== "all") params.set("movementChannel", filters.movementChannel);
   if (filters.reason !== "all") params.set("reason", filters.reason);
   if (filters.aging !== "all") params.set("aging", filters.aging);
+  if (filters.tab && filters.tab !== "overview") params.set("tab", filters.tab);
+  if (filters.soldFrom?.trim()) params.set("soldFrom", filters.soldFrom.trim());
+  if (filters.soldTo?.trim()) params.set("soldTo", filters.soldTo.trim());
   const qs = params.toString();
   return qs ? `/admin/inventory?${qs}` : "/admin/inventory";
+}
+
+function normalizeDateParam(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return value;
 }
 
 function csvValue(value: unknown): string {
@@ -389,6 +404,18 @@ async function ReservedRiskSection({
   );
 }
 
+function toDateInputValue(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function isOfflineSaleRecord(movementType: string, reasonKey?: string | null): boolean {
+  if (movementType === "order") return true;
+  return ["sale", "offline_sale", "pos_sale"].includes(String(reasonKey ?? ""));
+}
+
 export default async function InventoryPage({
   searchParams,
 }: {
@@ -413,10 +440,27 @@ export default async function InventoryPage({
   const rawMovementChannel = readParam(resolvedSearchParams, "movementChannel", "all");
   const rawReason = readParam(resolvedSearchParams, "reason", "all");
   const rawAging = readParam(resolvedSearchParams, "aging", "all");
+  const rawTab = readParam(resolvedSearchParams, "tab", "overview");
+  const rawSoldFrom = readParam(resolvedSearchParams, "soldFrom", "").trim();
+  const rawSoldTo = readParam(resolvedSearchParams, "soldTo", "").trim();
 
-  const inventoryTypeFilter = ["all", "gold", "jewelry", "coral", "other"].includes(rawType)
+  const parsedSoldFrom = normalizeDateParam(rawSoldFrom);
+  const parsedSoldTo = normalizeDateParam(rawSoldTo);
+  const soldFrom =
+    parsedSoldFrom && parsedSoldTo && parsedSoldFrom > parsedSoldTo
+      ? parsedSoldTo
+      : parsedSoldFrom;
+  const soldTo =
+    parsedSoldFrom && parsedSoldTo && parsedSoldFrom > parsedSoldTo
+      ? parsedSoldFrom
+      : parsedSoldTo;
+
+  const inventoryTypeFilter = ["all", "gold", "jewelry", "silver_stone", "coral", "other"].includes(rawType)
     ? rawType
     : "all";
+  const activeTab = ["overview", "offline-sold"].includes(rawTab)
+    ? rawTab
+    : "overview";
   const channelFilter = ["all", "online", "offline"].includes(rawChannel)
     ? rawChannel
     : "all";
@@ -474,6 +518,7 @@ export default async function InventoryPage({
   const lowThresholdByTypeSql = sql`CASE
     WHEN p.inventory_type = 'gold' THEN ${thresholdGold}
     WHEN p.inventory_type = 'jewelry' THEN ${thresholdJewelry}
+    WHEN p.inventory_type = 'silver_stone' THEN ${thresholdOther}
     WHEN p.inventory_type = 'coral' THEN ${thresholdCoral}
     ELSE ${thresholdOther}
   END`;
@@ -512,6 +557,12 @@ export default async function InventoryPage({
     reasonFilter !== "all"
       ? sql` AND split_part(COALESCE(im.note, ''), ':', 1) = ${reasonFilter}`
       : sql``;
+  const offlineSoldFromFilterSql = soldFrom
+    ? sql` AND im.created_at >= ${soldFrom}::date`
+    : sql``;
+  const offlineSoldToFilterSql = soldTo
+    ? sql` AND im.created_at < (${soldTo}::date + INTERVAL '1 day')`
+    : sql``;
   const agingFilterSql =
     agingFilter === "all"
       ? sql``
@@ -531,6 +582,10 @@ export default async function InventoryPage({
     saleMovementSummaryResult,
     reservedOverviewResult,
     agingResult,
+    offlineSoldSummaryResult,
+    offlineSoldByProductResult,
+    offlineSoldMovementsResult,
+    offlineSoldPeriodStatsResult,
   ] = await Promise.all([
     db.execute(sql`
       SELECT
@@ -716,6 +771,88 @@ export default async function InventoryPage({
         ELSE 4
       END
     `),
+    db.execute(sql`
+      SELECT
+        COUNT(*)::int AS movement_count,
+        COALESCE(SUM(ABS(im.quantity_delta)), 0)::int AS sold_quantity,
+        COALESCE(SUM(ABS(im.weight_delta_grams)), 0)::numeric(12,3) AS sold_weight_grams,
+        COALESCE(SUM(ABS(im.quantity_delta) * COALESCE(p.price, 0)), 0)::numeric(14,2) AS estimated_revenue
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      WHERE im.channel = 'offline'
+        AND im.quantity_delta < 0
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${offlineSoldFromFilterSql}
+      ${offlineSoldToFilterSql}
+    `),
+    db.execute(sql`
+      SELECT
+        p.id AS product_id,
+        p.name_mn AS product_name,
+        p.inventory_type,
+        COUNT(*)::int AS movement_count,
+        COALESCE(SUM(ABS(im.quantity_delta)), 0)::int AS sold_quantity,
+        COALESCE(SUM(ABS(im.weight_delta_grams)), 0)::numeric(12,3) AS sold_weight_grams,
+        COALESCE(SUM(ABS(im.quantity_delta) * COALESCE(p.price, 0)), 0)::numeric(14,2) AS estimated_revenue,
+        MAX(im.created_at) AS last_sold_at
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      WHERE im.channel = 'offline'
+        AND im.quantity_delta < 0
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${offlineSoldFromFilterSql}
+      ${offlineSoldToFilterSql}
+      GROUP BY 1, 2, 3
+      ORDER BY sold_quantity DESC, last_sold_at DESC
+      LIMIT 40
+    `),
+    db.execute(sql`
+      SELECT
+        im.id,
+        im.created_at,
+        p.id AS product_id,
+        p.name_mn AS product_name,
+        p.inventory_type,
+        pv.sku,
+        pv.size,
+        pv.color_mn,
+        pv.color,
+        pv.purity_value,
+        pv.purity_label,
+        ABS(im.quantity_delta)::int AS sold_quantity,
+        ABS(im.weight_delta_grams)::numeric(12,3) AS sold_weight_grams,
+        im.note,
+        im.movement_type,
+        COALESCE(NULLIF(split_part(COALESCE(im.note, ''), ':', 1), ''), 'unspecified') AS reason_key
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      JOIN product_variants pv ON pv.id = im.variant_id
+      WHERE im.channel = 'offline'
+        AND im.quantity_delta < 0
+      ${queryFilterSql}
+      ${typeFilterSql}
+      ${offlineSoldFromFilterSql}
+      ${offlineSoldToFilterSql}
+      ORDER BY im.created_at DESC
+      LIMIT 200
+    `),
+    db.execute(sql`
+      SELECT
+        COALESCE(SUM(CASE WHEN im.created_at >= date_trunc('day', NOW()) THEN ABS(im.quantity_delta) ELSE 0 END), 0)::int AS sold_qty_today,
+        COALESCE(SUM(CASE WHEN im.created_at >= date_trunc('day', NOW()) THEN ABS(im.quantity_delta) * COALESCE(p.price, 0) ELSE 0 END), 0)::numeric(14,2) AS sold_revenue_today,
+        COALESCE(SUM(CASE WHEN im.created_at >= NOW() - INTERVAL '7 days' THEN ABS(im.quantity_delta) ELSE 0 END), 0)::int AS sold_qty_7d,
+        COALESCE(SUM(CASE WHEN im.created_at >= NOW() - INTERVAL '7 days' THEN ABS(im.quantity_delta) * COALESCE(p.price, 0) ELSE 0 END), 0)::numeric(14,2) AS sold_revenue_7d,
+        COALESCE(SUM(CASE WHEN im.created_at >= NOW() - INTERVAL '30 days' THEN ABS(im.quantity_delta) ELSE 0 END), 0)::int AS sold_qty_30d,
+        COALESCE(SUM(CASE WHEN im.created_at >= NOW() - INTERVAL '30 days' THEN ABS(im.quantity_delta) * COALESCE(p.price, 0) ELSE 0 END), 0)::numeric(14,2) AS sold_revenue_30d
+      FROM inventory_movements im
+      JOIN products p ON p.id = im.product_id
+      WHERE im.channel = 'offline'
+        AND im.quantity_delta < 0
+      ${queryFilterSql}
+      ${typeFilterSql}
+    `),
   ]);
 
   const summary = (sqlRows<{
@@ -766,6 +903,54 @@ export default async function InventoryPage({
     weight_delta_grams: number | string;
   }>(movementReasonResult);
 
+  const offlineSoldSummary =
+    sqlRows<{
+      movement_count: number | string | null;
+      sold_quantity: number | string | null;
+      sold_weight_grams: number | string | null;
+      estimated_revenue: number | string | null;
+    }>(offlineSoldSummaryResult)[0] ?? null;
+
+  const offlineSoldByProduct = sqlRows<{
+    product_id: string;
+    product_name: string;
+    inventory_type: string | null;
+    movement_count: number | string;
+    sold_quantity: number | string;
+    sold_weight_grams: number | string;
+    estimated_revenue: number | string;
+    last_sold_at: Date | string;
+  }>(offlineSoldByProductResult);
+
+  const offlineSoldMovements = sqlRows<{
+    id: string;
+    created_at: Date | string;
+    product_id: string;
+    product_name: string;
+    inventory_type: string | null;
+    sku: string | null;
+    size: string | null;
+    color_mn: string | null;
+    color: string | null;
+    purity_value: number | null;
+    purity_label: string | null;
+    sold_quantity: number | string;
+    sold_weight_grams: number | string;
+    note: string | null;
+    movement_type: string;
+    reason_key: string | null;
+  }>(offlineSoldMovementsResult);
+
+  const offlineSoldPeriodStats =
+    sqlRows<{
+      sold_qty_today: number | string | null;
+      sold_revenue_today: number | string | null;
+      sold_qty_7d: number | string | null;
+      sold_revenue_7d: number | string | null;
+      sold_qty_30d: number | string | null;
+      sold_revenue_30d: number | string | null;
+    }>(offlineSoldPeriodStatsResult)[0] ?? null;
+
   const stockAging = sqlRows<{
     bucket: "0-30" | "31-60" | "61-90" | "90+";
     variant_count: number | string;
@@ -801,6 +986,7 @@ export default async function InventoryPage({
   const thresholdForType = (inventoryType: string | null | undefined): number => {
     if (inventoryType === "gold") return thresholdGold;
     if (inventoryType === "jewelry") return thresholdJewelry;
+    if (inventoryType === "silver_stone") return thresholdOther;
     if (inventoryType === "coral") return thresholdCoral;
     return thresholdOther;
   };
@@ -822,6 +1008,9 @@ export default async function InventoryPage({
     loss: "Алдагдал",
     correction: "Засварлалт",
     transfer: "Шилжүүлэг",
+    sale: "Борлуулалт",
+    offline_sale: "Оффлайн борлуулалт",
+    pos_sale: "POS борлуулалт",
     cycle_count: "Тооллого",
     unspecified: "Тайлбаргүй",
   };
@@ -840,6 +1029,26 @@ export default async function InventoryPage({
     minute: "2-digit",
   }).format(new Date());
 
+  const todayDate = new Date();
+  const todayDateStr = toDateInputValue(todayDate);
+  const sevenDayStart = new Date(todayDate);
+  sevenDayStart.setDate(sevenDayStart.getDate() - 6);
+  const sevenDayStartStr = toDateInputValue(sevenDayStart);
+  const thirtyDayStart = new Date(todayDate);
+  thirtyDayStart.setDate(thirtyDayStart.getDate() - 29);
+  const thirtyDayStartStr = toDateInputValue(thirtyDayStart);
+
+  const activeQuickRange =
+    !soldFrom && !soldTo
+      ? "all"
+      : soldFrom === todayDateStr && soldTo === todayDateStr
+      ? "today"
+      : soldFrom === sevenDayStartStr && soldTo === todayDateStr
+      ? "7d"
+      : soldFrom === thirtyDayStartStr && soldTo === todayDateStr
+      ? "30d"
+      : "custom";
+
   const currentFilters = {
     q: rawQuery,
     type: inventoryTypeFilter,
@@ -849,7 +1058,25 @@ export default async function InventoryPage({
     movementChannel: movementChannelFilter,
     reason: reasonFilter,
     aging: agingFilter,
+    tab: activeTab,
+    soldFrom,
+    soldTo,
   };
+
+  const offlineSalesOnlyRows = offlineSoldMovements.filter((row) =>
+    isOfflineSaleRecord(row.movement_type, row.reason_key)
+  );
+  const offlineCorrectionRows = offlineSoldMovements.filter(
+    (row) => !isOfflineSaleRecord(row.movement_type, row.reason_key)
+  );
+  const offlineSalesOnlyQty = offlineSalesOnlyRows.reduce(
+    (sum, row) => sum + Number(row.sold_quantity ?? 0),
+    0
+  );
+  const offlineCorrectionQty = offlineCorrectionRows.reduce(
+    (sum, row) => sum + Number(row.sold_quantity ?? 0),
+    0
+  );
 
   const agingCsv = [
     ["bucket", "variant_count", "total_quantity", "total_weight_grams", "total_cost_value"],
@@ -865,6 +1092,65 @@ export default async function InventoryPage({
     .join("\n");
 
   const agingCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(agingCsv)}`;
+
+  const offlineSoldSummaryCsv = [
+    [
+      "product_name",
+      "inventory_type",
+      "movement_count",
+      "sold_quantity",
+      "sold_weight_grams",
+      "estimated_revenue",
+      "last_sold_at",
+    ],
+    ...offlineSoldByProduct.map((row) => [
+      row.product_name,
+      row.inventory_type ?? "",
+      String(row.movement_count ?? 0),
+      String(row.sold_quantity ?? 0),
+      String(row.sold_weight_grams ?? 0),
+      String(row.estimated_revenue ?? 0),
+      formatDate(row.last_sold_at),
+    ]),
+  ]
+    .map((cols) => cols.map(csvValue).join(","))
+    .join("\n");
+
+  const offlineSoldDetailsCsv = [
+    [
+      "date",
+      "product_name",
+      "inventory_type",
+      "sku",
+      "size",
+      "color",
+      "purity",
+      "movement_type",
+      "reason_key",
+      "sold_quantity",
+      "sold_weight_grams",
+      "note",
+    ],
+    ...offlineSoldMovements.map((row) => [
+      formatDate(row.created_at),
+      row.product_name,
+      row.inventory_type ?? "",
+      row.sku ?? "",
+      row.size ?? "",
+      row.color_mn ?? row.color ?? "",
+      row.purity_label ?? (row.purity_value ? String(row.purity_value) : ""),
+      row.movement_type,
+      row.reason_key ?? "",
+      String(row.sold_quantity ?? 0),
+      String(row.sold_weight_grams ?? 0),
+      row.note ?? "",
+    ]),
+  ]
+    .map((cols) => cols.map(csvValue).join(","))
+    .join("\n");
+
+  const offlineSoldSummaryCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(offlineSoldSummaryCsv)}`;
+  const offlineSoldDetailsCsvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(offlineSoldDetailsCsv)}`;
 
   return (
     <div className="space-y-6">
@@ -898,6 +1184,32 @@ export default async function InventoryPage({
         )}
       </div>
 
+      <div className="flex items-center gap-2 border-b pb-2">
+        <Link
+          href={buildInventoryHref({ ...currentFilters, tab: "overview" })}
+          className={`rounded-md px-3 py-1.5 text-sm ${
+            activeTab === "overview"
+              ? "bg-muted font-medium"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Нөөцийн тойм
+        </Link>
+        <Link
+          href={buildInventoryHref({ ...currentFilters, tab: "offline-sold" })}
+          className={`rounded-md px-3 py-1.5 text-sm ${
+            activeTab === "offline-sold"
+              ? "bg-muted font-medium"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Оффлайн борлуулалт
+        </Link>
+      </div>
+
+      {activeTab === "overview" ? (
+        <>
+
       <section className="rounded-lg border bg-card p-4 space-y-3">
         <FilterPresetsClient userId={session?.user?.id || "unknown"} />
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -922,6 +1234,9 @@ export default async function InventoryPage({
           <input type="hidden" name="movementChannel" value={movementChannelFilter} />
           <input type="hidden" name="reason" value={reasonFilter} />
           <input type="hidden" name="aging" value={agingFilter} />
+          <input type="hidden" name="tab" value={activeTab} />
+          <input type="hidden" name="soldFrom" value={soldFrom} />
+          <input type="hidden" name="soldTo" value={soldTo} />
           <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
             Хайх
           </button>
@@ -934,6 +1249,7 @@ export default async function InventoryPage({
               { key: "all", label: "Бүгд" },
               { key: "gold", label: "Алт" },
               { key: "jewelry", label: "Гоёл" },
+              { key: "silver_stone", label: "Мөнгө чулуу" },
               { key: "coral", label: "Шүр" },
               { key: "other", label: "Бусад" },
             ].map((item) => (
@@ -1451,6 +1767,266 @@ export default async function InventoryPage({
           </table>
         </div>
       </section>
+        </>
+      ) : (
+        <>
+          <section className="rounded-lg border bg-card p-4 space-y-2">
+            <h2 className="font-semibold">Оффлайн зарагдсан барааны тайлан</h2>
+            <p className="text-sm text-muted-foreground">
+              Дэлгүүр дээр зарагдсан (quantity delta сөрөг) бүх хөдөлгөөнийг нэгтгэн харуулна.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={buildInventoryHref({ ...currentFilters, soldFrom: "", soldTo: "" })}
+                className={`rounded border px-2 py-1 text-xs ${activeQuickRange === "all" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                Бүгд
+              </Link>
+              <Link
+                href={buildInventoryHref({ ...currentFilters, soldFrom: todayDateStr, soldTo: todayDateStr })}
+                className={`rounded border px-2 py-1 text-xs ${activeQuickRange === "today" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                Өнөөдөр
+              </Link>
+              <Link
+                href={buildInventoryHref({ ...currentFilters, soldFrom: sevenDayStartStr, soldTo: todayDateStr })}
+                className={`rounded border px-2 py-1 text-xs ${activeQuickRange === "7d" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                7 хоног
+              </Link>
+              <Link
+                href={buildInventoryHref({ ...currentFilters, soldFrom: thirtyDayStartStr, soldTo: todayDateStr })}
+                className={`rounded border px-2 py-1 text-xs ${activeQuickRange === "30d" ? "bg-muted font-medium" : "hover:bg-muted"}`}
+              >
+                30 хоног
+              </Link>
+            </div>
+            <form method="GET" className="flex flex-wrap items-end gap-2 pt-1">
+              <input type="hidden" name="q" value={rawQuery} />
+              <input type="hidden" name="type" value={inventoryTypeFilter} />
+              <input type="hidden" name="channel" value={channelFilter} />
+              <input type="hidden" name="stock" value={stockFilter} />
+              <input type="hidden" name="movement" value={movementFilter} />
+              <input type="hidden" name="reason" value={reasonFilter} />
+              <input type="hidden" name="aging" value={agingFilter} />
+              <input type="hidden" name="tab" value="offline-sold" />
+
+              <label className="text-xs text-muted-foreground">
+                Эхлэх огноо
+                <input
+                  type="date"
+                  name="soldFrom"
+                  defaultValue={soldFrom}
+                  className="mt-1 block h-9 rounded-md border bg-background px-2 text-sm"
+                />
+              </label>
+              <label className="text-xs text-muted-foreground">
+                Дуусах огноо
+                <input
+                  type="date"
+                  name="soldTo"
+                  defaultValue={soldTo}
+                  className="mt-1 block h-9 rounded-md border bg-background px-2 text-sm"
+                />
+              </label>
+              <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">
+                Шүүх
+              </button>
+              {(soldFrom || soldTo) && (
+                <Link
+                  href={buildInventoryHref({ ...currentFilters, soldFrom: "", soldTo: "" })}
+                  className="h-9 inline-flex items-center rounded-md border px-3 text-sm hover:bg-muted"
+                >
+                  Огноо цэвэрлэх
+                </Link>
+              )}
+            </form>
+          </section>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Өнөөдөр</p>
+              <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldPeriodStats?.sold_qty_today)}</p>
+              <p className="text-xs text-muted-foreground mt-1">{formatMoney(offlineSoldPeriodStats?.sold_revenue_today)}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Сүүлийн 7 хоног</p>
+              <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldPeriodStats?.sold_qty_7d)}</p>
+              <p className="text-xs text-muted-foreground mt-1">{formatMoney(offlineSoldPeriodStats?.sold_revenue_7d)}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Сүүлийн 30 хоног</p>
+              <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldPeriodStats?.sold_qty_30d)}</p>
+              <p className="text-xs text-muted-foreground mt-1">{formatMoney(offlineSoldPeriodStats?.sold_revenue_30d)}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Оффлайн борлуулалтын мөр</p>
+              <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldSummary?.movement_count)}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Зарагдсан ширхэг</p>
+              <p className="text-xl font-semibold mt-1">{formatInt(offlineSoldSummary?.sold_quantity)}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Зарагдсан жин</p>
+              <p className="text-xl font-semibold mt-1">{formatGrams(offlineSoldSummary?.sold_weight_grams)}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Тооцоолсон борлуулалтын дүн</p>
+              <p className="text-xl font-semibold mt-1">{formatMoney(offlineSoldSummary?.estimated_revenue)}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border bg-emerald-50/40 p-4">
+              <p className="text-xs text-emerald-700">Борлуулалтын мөр (жинхэнэ sale)</p>
+              <p className="text-xl font-semibold mt-1 text-emerald-700">{formatInt(offlineSalesOnlyRows.length)}</p>
+              <p className="text-xs text-emerald-700/90 mt-1">Ширхэг: {formatInt(offlineSalesOnlyQty)}</p>
+            </div>
+            <div className="rounded-lg border bg-amber-50/60 p-4">
+              <p className="text-xs text-amber-800">Тохируулга / залруулгын мөр</p>
+              <p className="text-xl font-semibold mt-1 text-amber-800">{formatInt(offlineCorrectionRows.length)}</p>
+              <p className="text-xs text-amber-800/90 mt-1">Ширхэг: {formatInt(offlineCorrectionQty)}</p>
+            </div>
+          </div>
+
+          <section className="rounded-lg border bg-card overflow-hidden">
+            <div className="p-4 border-b">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Бараагаар нэгтгэсэн дүн</h3>
+                <a
+                  href={offlineSoldSummaryCsvHref}
+                  download="offline-sold-summary.csv"
+                  className="text-xs rounded border px-2 py-1 hover:bg-muted"
+                >
+                  CSV татах
+                </a>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium">Бараа</th>
+                    <th className="text-left px-3 py-2 font-medium">Төрөл</th>
+                    <th className="text-right px-3 py-2 font-medium">Ширхэг</th>
+                    <th className="text-right px-3 py-2 font-medium">Жин</th>
+                    <th className="text-right px-3 py-2 font-medium">Дүн</th>
+                    <th className="text-left px-3 py-2 font-medium">Сүүлд зарагдсан</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {offlineSoldByProduct.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
+                        Оффлайн борлуулалтын бүртгэл алга байна.
+                      </td>
+                    </tr>
+                  ) : (
+                    offlineSoldByProduct.map((row) => (
+                      <tr key={row.product_id} className="border-t">
+                        <td className="px-3 py-2 font-medium">{row.product_name}</td>
+                        <td className="px-3 py-2">{formatInventoryType(row.inventory_type)}</td>
+                        <td className="px-3 py-2 text-right">{formatInt(row.sold_quantity)}</td>
+                        <td className="px-3 py-2 text-right">{formatGrams(row.sold_weight_grams)}</td>
+                        <td className="px-3 py-2 text-right">{formatMoney(row.estimated_revenue)}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{formatDate(row.last_sold_at)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="rounded-lg border bg-card overflow-hidden">
+            <div className="p-4 border-b">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">Дэлгэрэнгүй мөрүүд</h3>
+                <a
+                  href={offlineSoldDetailsCsvHref}
+                  download="offline-sold-details.csv"
+                  className="text-xs rounded border px-2 py-1 hover:bg-muted"
+                >
+                  CSV татах
+                </a>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium">Огноо</th>
+                    <th className="text-left px-3 py-2 font-medium">Ангилал</th>
+                    <th className="text-left px-3 py-2 font-medium">Бараа</th>
+                    <th className="text-left px-3 py-2 font-medium">Хувилбар</th>
+                    <th className="text-right px-3 py-2 font-medium">Зарагдсан тоо</th>
+                    <th className="text-right px-3 py-2 font-medium">Жин</th>
+                    <th className="text-left px-3 py-2 font-medium">Тайлбар</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {offlineSoldMovements.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                        Дэлгэрэнгүй оффлайн борлуулалтын мөр олдсонгүй.
+                      </td>
+                    </tr>
+                  ) : (
+                    offlineSoldMovements.map((row) => {
+                      const isSaleLike = isOfflineSaleRecord(row.movement_type, row.reason_key);
+                      const variantMeta = [
+                        row.sku ? `SKU: ${row.sku}` : null,
+                        row.size ? `Хэмжээ: ${row.size}` : null,
+                        (row.color_mn ?? row.color)
+                          ? `Өнгө: ${row.color_mn ?? row.color}`
+                          : null,
+                        row.purity_label ?? (row.purity_value ? `Сорьц: ${row.purity_value}` : null),
+                      ]
+                        .filter(Boolean)
+                        .join(" | ");
+
+                      return (
+                        <tr key={row.id} className="border-t align-top">
+                          <td className="px-3 py-2 whitespace-nowrap">{formatDate(row.created_at)}</td>
+                          <td className="px-3 py-2">
+                            <span
+                              className={`inline-flex items-center rounded px-2 py-0.5 text-xs ${
+                                isSaleLike
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : "bg-amber-100 text-amber-700"
+                              }`}
+                            >
+                              {isSaleLike ? "Борлуулалт" : "Тохируулга"}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2">
+                            <div className="font-medium">{row.product_name}</div>
+                            <div className="text-xs text-muted-foreground">{formatInventoryType(row.inventory_type)}</div>
+                          </td>
+                          <td className="px-3 py-2 text-xs text-muted-foreground">{variantMeta || "-"}</td>
+                          <td className="px-3 py-2 text-right font-medium">{formatInt(row.sold_quantity)}</td>
+                          <td className="px-3 py-2 text-right">{formatGrams(row.sold_weight_grams)}</td>
+                          <td className="px-3 py-2">
+                            <div className="text-xs text-muted-foreground">{formatMovementType(row.movement_type)}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {reasonLabelMap[row.reason_key ?? ""] ?? row.reason_key ?? ""}
+                            </div>
+                            {row.note ? <div className="mt-0.5">{row.note}</div> : <span className="text-muted-foreground">-</span>}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
