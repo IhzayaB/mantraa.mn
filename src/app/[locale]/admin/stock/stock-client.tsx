@@ -615,6 +615,10 @@ export default function StockClient({
             const productLow = product.variants.some((v) => getTotal(v) <= LOW_STOCK_THRESHOLD && !isChanged(v));
             const typeLabel = product.inventoryType === "gold"
               ? "Алт"
+              : product.inventoryType === "silver"
+              ? "Мөнгө"
+              : product.inventoryType === "stone"
+              ? "Чулуу"
               : product.inventoryType === "silver_stone"
               ? "Мөнгө чулуу"
               : product.inventoryType === "coral"

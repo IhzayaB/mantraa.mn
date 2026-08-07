@@ -54,6 +54,10 @@ function formatInventoryType(value: string | null | undefined): string {
       return "Алт";
     case "jewelry":
       return "Гоёл";
+    case "silver":
+      return "Мөнгө";
+    case "stone":
+      return "Чулуу";
     case "silver_stone":
       return "Мөнгө чулуу";
     case "coral":
@@ -297,6 +301,8 @@ async function ReservedRiskSection({
   const thresholdForType = (inventoryType: string | null | undefined): number => {
     if (inventoryType === "gold") return thresholdGold;
     if (inventoryType === "jewelry") return thresholdJewelry;
+    if (inventoryType === "silver") return thresholdOther;
+    if (inventoryType === "stone") return thresholdOther;
     if (inventoryType === "coral") return thresholdCoral;
     return thresholdOther;
   };
@@ -455,7 +461,7 @@ export default async function InventoryPage({
       ? parsedSoldFrom
       : parsedSoldTo;
 
-  const inventoryTypeFilter = ["all", "gold", "jewelry", "silver_stone", "coral", "other"].includes(rawType)
+  const inventoryTypeFilter = ["all", "gold", "jewelry", "silver", "stone", "silver_stone", "coral", "other"].includes(rawType)
     ? rawType
     : "all";
   const activeTab = ["overview", "offline-sold"].includes(rawTab)
@@ -518,6 +524,8 @@ export default async function InventoryPage({
   const lowThresholdByTypeSql = sql`CASE
     WHEN p.inventory_type = 'gold' THEN ${thresholdGold}
     WHEN p.inventory_type = 'jewelry' THEN ${thresholdJewelry}
+    WHEN p.inventory_type = 'silver' THEN ${thresholdOther}
+    WHEN p.inventory_type = 'stone' THEN ${thresholdOther}
     WHEN p.inventory_type = 'silver_stone' THEN ${thresholdOther}
     WHEN p.inventory_type = 'coral' THEN ${thresholdCoral}
     ELSE ${thresholdOther}
@@ -779,7 +787,8 @@ export default async function InventoryPage({
         COALESCE(SUM(ABS(im.quantity_delta) * COALESCE(p.price, 0)), 0)::numeric(14,2) AS estimated_revenue
       FROM inventory_movements im
       JOIN products p ON p.id = im.product_id
-      WHERE im.channel = 'offline'
+      WHERE im.channel = 'offline-sale'
+        AND im.movement_type = 'order'
         AND im.quantity_delta < 0
       ${queryFilterSql}
       ${typeFilterSql}
@@ -798,7 +807,8 @@ export default async function InventoryPage({
         MAX(im.created_at) AS last_sold_at
       FROM inventory_movements im
       JOIN products p ON p.id = im.product_id
-      WHERE im.channel = 'offline'
+      WHERE im.channel = 'offline-sale'
+        AND im.movement_type = 'order'
         AND im.quantity_delta < 0
       ${queryFilterSql}
       ${typeFilterSql}
@@ -829,7 +839,8 @@ export default async function InventoryPage({
       FROM inventory_movements im
       JOIN products p ON p.id = im.product_id
       JOIN product_variants pv ON pv.id = im.variant_id
-      WHERE im.channel = 'offline'
+      WHERE im.channel = 'offline-sale'
+        AND im.movement_type = 'order'
         AND im.quantity_delta < 0
       ${queryFilterSql}
       ${typeFilterSql}
@@ -848,7 +859,8 @@ export default async function InventoryPage({
         COALESCE(SUM(CASE WHEN im.created_at >= NOW() - INTERVAL '30 days' THEN ABS(im.quantity_delta) * COALESCE(p.price, 0) ELSE 0 END), 0)::numeric(14,2) AS sold_revenue_30d
       FROM inventory_movements im
       JOIN products p ON p.id = im.product_id
-      WHERE im.channel = 'offline'
+      WHERE im.channel = 'offline-sale'
+        AND im.movement_type = 'order'
         AND im.quantity_delta < 0
       ${queryFilterSql}
       ${typeFilterSql}
@@ -986,6 +998,8 @@ export default async function InventoryPage({
   const thresholdForType = (inventoryType: string | null | undefined): number => {
     if (inventoryType === "gold") return thresholdGold;
     if (inventoryType === "jewelry") return thresholdJewelry;
+    if (inventoryType === "silver") return thresholdOther;
+    if (inventoryType === "stone") return thresholdOther;
     if (inventoryType === "silver_stone") return thresholdOther;
     if (inventoryType === "coral") return thresholdCoral;
     return thresholdOther;
@@ -1249,7 +1263,8 @@ export default async function InventoryPage({
               { key: "all", label: "Бүгд" },
               { key: "gold", label: "Алт" },
               { key: "jewelry", label: "Гоёл" },
-              { key: "silver_stone", label: "Мөнгө чулуу" },
+              { key: "silver", label: "Мөнгө" },
+              { key: "stone", label: "Чулуу" },
               { key: "coral", label: "Шүр" },
               { key: "other", label: "Бусад" },
             ].map((item) => (

@@ -7,7 +7,7 @@ import { sanitizeSlug } from "@/lib/utils";
 import { logAudit } from "@/lib/audit";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 
-const INVENTORY_TYPES = new Set(["gold", "jewelry", "silver_stone", "coral", "other"]);
+const INVENTORY_TYPES = new Set(["gold", "jewelry", "silver", "stone", "silver_stone", "coral", "other"]);
 
 function toNonNegativeInt(value: unknown, fallback = 0): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;

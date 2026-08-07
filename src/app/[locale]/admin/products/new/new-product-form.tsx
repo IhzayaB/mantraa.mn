@@ -41,7 +41,8 @@ const PRESET_COLORS = [
 const INVENTORY_TYPES = [
   { value: "gold", label: "Алт" },
   { value: "jewelry", label: "Гоёл" },
-  { value: "silver_stone", label: "Мөнгө чулуу" },
+  { value: "silver", label: "Мөнгө" },
+  { value: "stone", label: "Чулуу" },
   { value: "coral", label: "Шүр" },
   { value: "other", label: "Бусад" },
 ];
