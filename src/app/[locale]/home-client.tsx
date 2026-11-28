@@ -48,13 +48,13 @@ export function HomeClient({ products, categories }: HomeClientProps) {
 
       {/* Category tabs */}
       {categories.length > 0 && (
-        <div className="flex snap-x-soft fade-x-end border-y border-[var(--border)]/80 mb-7 sm:mb-12 overflow-x-auto scrollbar-hide -mx-3 px-3 sm:-mx-4 sm:px-4 bg-white/55 backdrop-blur-[2px]">
+        <div className="flex gap-2 snap-x-soft fade-x-end mb-5 sm:mb-8 overflow-x-auto scrollbar-hide -mx-3 px-3 sm:-mx-4 sm:px-4 py-1">
           <button
             onClick={() => setSelectedCategory("all")}
-            className={`px-3.5 sm:px-6 py-3.5 sm:py-4 text-[11px] sm:text-xs whitespace-nowrap relative shrink-0 transition-colors duration-200 tracking-[0.12em] sm:tracking-[0.22em] uppercase ${
+            className={`h-9 px-4 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 ${
               selectedCategory === "all"
-                ? "text-foreground font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-[var(--gold)]"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-[var(--charcoal)] text-white"
+                : "bg-secondary text-foreground hover:bg-[var(--sand)]"
             }`}
           >
             {tc("all")}
@@ -63,10 +63,10 @@ export function HomeClient({ products, categories }: HomeClientProps) {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3.5 sm:px-6 py-3.5 sm:py-4 text-[11px] sm:text-xs whitespace-nowrap relative shrink-0 transition-colors duration-200 tracking-[0.12em] sm:tracking-[0.22em] uppercase ${
+              className={`h-9 px-4 rounded-full text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-200 ${
                 selectedCategory === cat.id
-                  ? "text-foreground font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-[var(--gold)]"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-[var(--charcoal)] text-white"
+                  : "bg-secondary text-foreground hover:bg-[var(--sand)]"
               }`}
             >
               {cat.nameMn}
@@ -79,12 +79,12 @@ export function HomeClient({ products, categories }: HomeClientProps) {
       {filteredProducts.length === 0 ? (
         <div className="text-center py-16 sm:py-20">
           <ShoppingBag className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground/30 mx-auto mb-4" />
-          <p className="text-base sm:text-lg text-muted-foreground font-heading italic">
+          <p className="text-base sm:text-lg text-muted-foreground">
             {tc("noCategoryProducts")}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3 sm:gap-7 md:gap-10 pb-14 animate-fade-in-up">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 pb-14 animate-fade-in-up">
           {filteredProducts.map((product, i) => (
             <ProductCard key={product.id} product={product} imagePriority={i < 4} />
           ))}

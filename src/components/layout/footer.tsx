@@ -31,7 +31,7 @@ export async function Footer() {
                 href="https://www.instagram.com/munsel.mn/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-white hover:text-black transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Instagram"
               >
                 <Instagram className="h-4 w-4" />
@@ -40,7 +40,7 @@ export async function Footer() {
                 href="https://www.facebook.com/munsel.mn"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-white hover:text-black transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Facebook"
               >
                 <Facebook className="h-4 w-4" />

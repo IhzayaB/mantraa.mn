@@ -46,7 +46,7 @@ export function Header() {
   const isAdmin = canAccessAdminPanel(session ?? null);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[var(--border)]/70 bg-[linear-gradient(180deg,rgba(250,250,248,0.98),rgba(250,250,248,0.9))] backdrop-blur supports-[backdrop-filter]:bg-[var(--ivory)]/70 safe-top">
+    <header className="sticky top-0 z-50 w-full border-b border-[var(--border)]/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(255,255,255,0.92))] backdrop-blur supports-[backdrop-filter]:bg-[var(--ivory)]/70 safe-top">
       <div className="container mx-auto flex h-16 sm:h-[4.25rem] items-center justify-between px-3 sm:px-4">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">

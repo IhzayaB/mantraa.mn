@@ -89,8 +89,8 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
 
   return (
     <Link href={`/products/${product.slug}`}>
-      <Card className="group cursor-pointer transition-all duration-500 ease-[var(--ease-luxe)] overflow-hidden h-full border border-[var(--sand)]/55 hover:border-[var(--gold-light)] hover:shadow-[var(--shadow-luxe)] active:scale-[0.995] bg-white/92 backdrop-blur-[2px] rounded-md sm:rounded-sm" onMouseEnter={enableHover}>
-        <div className="relative bg-[var(--champagne)] aspect-[3/4] flex items-center justify-center overflow-hidden">
+      <Card className="group cursor-pointer h-full gap-0 py-0 ring-0 bg-transparent rounded-none overflow-visible active:scale-[0.99] transition-transform" onMouseEnter={enableHover}>
+        <div className="relative bg-[var(--champagne)] aspect-[3/4] flex items-center justify-center overflow-hidden rounded-2xl transition-shadow duration-300 group-hover:shadow-[var(--shadow-luxe)]">
           {product.images && product.images.length > 0 && !imgError ? (
             <>
               <Image
@@ -141,12 +141,12 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
           {/* Badges */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
             {product.featured && (
-              <Badge variant="outline" className="border-[var(--gold)]/60 text-[var(--gold)] bg-white/90 backdrop-blur-sm text-[9px] sm:text-[10px] px-2 py-0.5 font-medium tracking-wider rounded-sm">
+              <Badge className="bg-[var(--charcoal)] text-white text-[10px] px-2.5 py-0.5 font-semibold rounded-full border-0">
                 ОНЦЛОХ
               </Badge>
             )}
             {hasDiscount && (
-              <Badge variant="outline" className="border-[var(--charcoal)]/20 text-[var(--charcoal)] bg-white/90 backdrop-blur-sm text-[9px] sm:text-[10px] px-2 py-0.5 rounded-sm font-medium tracking-wider">
+              <Badge className="bg-white text-[var(--charcoal)] text-[10px] px-2.5 py-0.5 font-semibold rounded-full border-0 shadow-sm">
                 −{Math.round(
                   ((Number(product.compareAtPrice) - Number(product.price)) /
                     Number(product.compareAtPrice)) *
@@ -160,7 +160,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
           {inStock && (
             <Button
               size="icon"
-              className="absolute bottom-2.5 right-2.5 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-500 ease-[var(--ease-luxe)] h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-[var(--charcoal)] hover:bg-black text-white border border-[var(--gold)]/40"
+              className="absolute bottom-2.5 right-2.5 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 transition-all duration-500 ease-[var(--ease-luxe)] h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-[var(--charcoal)] hover:bg-black text-white"
               onClick={handleQuickAdd}
               aria-label={tc("addedToCart")}
             >
@@ -169,18 +169,17 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
           )}
         </div>
 
-        <CardContent className="p-2.5 sm:p-4">
-          <div className="w-8 h-px bg-[var(--gold)]/70 mb-2.5 sm:mb-3" />
+        <CardContent className="px-1 pt-2.5 sm:pt-3 pb-1">
+          <h3 className="font-medium text-foreground line-clamp-2 text-[13px] sm:text-[15px] leading-snug tracking-normal">
+            {displayName}
+          </h3>
           {categoryName && (
-            <p className="text-[9px] sm:text-[10px] tracking-[0.2em] uppercase text-muted-foreground/80 mb-1.5 truncate">
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 truncate">
               {categoryName}
             </p>
           )}
-          <h3 className="font-heading font-medium text-foreground mb-2 line-clamp-2 text-[14px] leading-[1.16] sm:text-[1.08rem] uppercase tracking-[0.02em]">
-            {displayName}
-          </h3>
-          <div className="flex items-baseline gap-2">
-            <p className="text-sm sm:text-[15px] font-semibold text-primary tracking-[0.02em]">
+          <div className="flex items-baseline gap-2 mt-1.5">
+            <p className="text-sm sm:text-[15px] font-bold text-primary">
               {formatPrice(product.price)}
             </p>
             {hasDiscount && (
@@ -190,7 +189,7 @@ export function ProductCard({ product, imagePriority = false }: ProductCardProps
             )}
           </div>
           {product.materialMn && (
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground/60 mt-2 uppercase tracking-[0.1em] sm:tracking-[0.28em]">
+            <p className="text-[11px] text-muted-foreground mt-1">
               {product.materialMn}
             </p>
           )}

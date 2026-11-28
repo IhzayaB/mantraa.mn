@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Montserrat, JetBrains_Mono, Cormorant_Garamond } from "next/font/google";
+import { Montserrat, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
@@ -8,15 +8,7 @@ const montserrat = Montserrat({
   variable: "--font-sans",
   subsets: ["latin", "cyrillic"],
   display: "swap",
-  weight: ["400", "600", "700"],
-});
-
-const cormorantGaramond = Cormorant_Garamond({
-  variable: "--font-serif",
-  subsets: ["latin", "cyrillic"],
-  display: "swap",
   weight: ["400", "500", "600", "700"],
-  style: ["normal"],
 });
 
 const kzRomul = localFont({
@@ -77,13 +69,13 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      className={`${montserrat.variable} ${cormorantGaramond.variable} ${kzRomul.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${kzRomul.variable} ${jetbrainsMono.variable} h-full antialiased`}
       lang="mn"
       suppressHydrationWarning
     >
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
-        <meta name="theme-color" content="#FAFAF8" />
+        <meta name="theme-color" content="#FFFFFF" />
         <meta name="format-detection" content="telephone=no" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="icon" href="/icon" type="image/png" />
