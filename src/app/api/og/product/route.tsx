@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", marginBottom: 24 }}>
-            <img src={`${process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn"}/logo.jpg`} alt="Munsel.mn" style={{ height: 40 }} />
+            <img src={`${process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn"}/logo-black.png`} alt="Mantraa.mn" width={214} height={40} />
           </div>
 
           {category && (
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: "auto" }}>
             <div style={{ background: "linear-gradient(135deg, #C6973F, #A67C2A)", color: "white", padding: "10px 24px", borderRadius: 50, fontSize: 14, fontWeight: 700, display: "flex" }}>
-              munsel.mn дээр үзэх
+              mantraa.mn дээр үзэх
             </div>
           </div>
         </div>

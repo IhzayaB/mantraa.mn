@@ -281,7 +281,7 @@ export async function POST(req: NextRequest) {
       qpayInvoice = await createQPayInvoice(
         orderNumber,
         total,
-        `Munsel.mn захиалга #${orderNumber}`
+        `Mantraa.mn захиалга #${orderNumber}`
       );
     } catch (qpayError) {
       await runInTransaction(async (tx) => {

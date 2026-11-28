@@ -84,18 +84,18 @@ const getProductsPageData = unstable_cache(
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Бүтээгдэхүүн — Munsel.mn",
+    title: "Бүтээгдэхүүн — Mantraa.mn",
     description: "Алт, мөнгө, гоёл чимэглэлийн онлайн дэлгүүр",
     openGraph: {
-      title: "Бүтээгдэхүүн — Munsel.mn",
+      title: "Бүтээгдэхүүн — Mantraa.mn",
       description: "Алт, мөнгө, гоёл чимэглэлийн онлайн дэлгүүр",
-      siteName: "Munsel.mn",
+      siteName: "Mantraa.mn",
       locale: "mn_MN",
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: "Бүтээгдэхүүн — Munsel.mn",
+      title: "Бүтээгдэхүүн — Mantraa.mn",
       description: "Алт, мөнгө, гоёл чимэглэлийн онлайн дэлгүүр",
     },
   };

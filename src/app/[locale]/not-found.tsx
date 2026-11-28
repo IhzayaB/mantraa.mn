@@ -12,7 +12,7 @@ export default function NotFound() {
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-4">
       <Image
         src="/logo.jpg"
-        alt="Munsel.mn"
+        alt="Mantraa.mn"
         width={80}
         height={80}
         className="rounded-full opacity-40 mb-6"

@@ -22,7 +22,7 @@ const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: "Дэлгүүрийн мэдээлэл",
     keys: [
-      { key: "STORE_NAME", label: "Дэлгүүрийн нэр", placeholder: "Munsel.mn" },
+      { key: "STORE_NAME", label: "Дэлгүүрийн нэр", placeholder: "Mantraa.mn" },
       { key: "STORE_PHONE", label: "Утас", placeholder: "88029180" },
       { key: "STORE_ADDRESS", label: "Хаяг", placeholder: "Улаанбаатар" },
     ],
@@ -30,8 +30,8 @@ const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: "Сошиал хаягууд",
     keys: [
-      { key: "FACEBOOK_URL", label: "Facebook хаяг", placeholder: "https://facebook.com/Munsel.mn" },
-      { key: "INSTAGRAM_URL", label: "Instagram хаяг", placeholder: "https://instagram.com/munsel.mn/" },
+      { key: "FACEBOOK_URL", label: "Facebook хаяг", placeholder: "https://facebook.com/mantraa.mn" },
+      { key: "INSTAGRAM_URL", label: "Instagram хаяг", placeholder: "https://instagram.com/mantraa.mn/" },
     ],
   },
   {

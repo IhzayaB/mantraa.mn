@@ -33,7 +33,7 @@ export default function CartPage() {
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-16 text-center">
         <Image
           src="/logo.jpg"
-          alt="Munsel.mn"
+          alt="Mantraa.mn"
           width={80}
           height={80}
           className="mx-auto mb-6 rounded-full opacity-40"

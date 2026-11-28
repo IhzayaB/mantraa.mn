@@ -28,16 +28,16 @@ export async function generateMetadata({
 
   const name = product.nameMn;
   const desc = product.descriptionMn;
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn";
 
   return {
-    title: `${name} — Munsel.mn`,
+    title: `${name} — Mantraa.mn`,
     description: desc || `${name} - алт, гоёл чимэглэл`,
     openGraph: {
       title: name,
       description: desc || `${name} - алт, гоёл чимэглэл`,
       type: "website",
-      siteName: "Munsel.mn",
+      siteName: "Mantraa.mn",
       locale: "mn_MN",
       images: [
         {
@@ -155,7 +155,7 @@ export default async function ProductDetailPage({
   // Check if in stock
   const totalStock = product.variants.reduce((sum: number, v: { stock: number }) => sum + v.stock, 0);
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -166,7 +166,7 @@ export default async function ProductDetailPage({
     sku: product.slug,
     brand: {
       "@type": "Brand",
-      name: "Munsel.mn",
+      name: "Mantraa.mn",
     },
     offers: {
       "@type": "Offer",
@@ -180,7 +180,7 @@ export default async function ProductDetailPage({
         : "https://schema.org/OutOfStock",
       seller: {
         "@type": "Organization",
-        name: "Munsel.mn",
+        name: "Mantraa.mn",
       },
     },
   };

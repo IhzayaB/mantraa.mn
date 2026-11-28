@@ -60,7 +60,7 @@ export default async function AdminLayout({
       badge: item.badge,
     }));
 
-  const isProduction = process.env.NEXT_PUBLIC_SITE_URL?.includes("munsel.mn");
+  const isProduction = process.env.NEXT_PUBLIC_SITE_URL?.includes("mantraa.mn");
 
   return (
     <div className="min-h-[60vh]">

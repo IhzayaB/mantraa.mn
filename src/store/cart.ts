@@ -115,7 +115,7 @@ export const useCartStore = create<CartState>()(
       getGrandTotal: () => get().getTotalPrice() + get().getShippingCost(),
     }),
     {
-      name: "munsel-cart",
+      name: "mantraa-cart",
       partialize: (state) => ({ items: state.items }),
     }
   )

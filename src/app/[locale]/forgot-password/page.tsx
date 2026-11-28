@@ -18,7 +18,7 @@ import {
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("auth");
-  const [email, setEmail] = useState("admin@munsel.mn");
+  const [email, setEmail] = useState("admin@mantraa.mn");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
         <CardHeader className="text-center">
           <Image
             src="/logo.jpg"
-            alt="Munsel.mn"
+            alt="Mantraa.mn"
             width={56}
             height={56}
             className="rounded-full mx-auto mb-2"

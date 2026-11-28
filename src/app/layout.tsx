@@ -33,29 +33,29 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Munsel.mn — Алт, гоёл чимэглэл",
+  title: "Mantraa.mn — Алт, гоёл чимэглэл",
   description:
     "Монголын чанартай алт, гоёл чимэглэлийн онлайн дэлгүүр",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn"),
   openGraph: {
-    title: "Munsel.mn — Алт, гоёл чимэглэл",
+    title: "Mantraa.mn — Алт, гоёл чимэглэл",
     description: "Монголын чанартай алт, гоёл чимэглэлийн онлайн дэлгүүр",
-    siteName: "Munsel.mn",
+    siteName: "Mantraa.mn",
     locale: "mn_MN",
     type: "website",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn",
+    url: process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn",
     images: [
       {
         url: "/api/og",
         width: 1200,
         height: 630,
-        alt: "Munsel.mn — Алт, гоёл чимэглэлийн онлайн дэлгүүр",
+        alt: "Mantraa.mn — Алт, гоёл чимэглэлийн онлайн дэлгүүр",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Munsel.mn — Алт, гоёл чимэглэл",
+    title: "Mantraa.mn — Алт, гоёл чимэглэл",
     description: "Монголын чанартай алт, гоёл чимэглэлийн онлайн дэлгүүр",
     images: ["/api/og"],
   },

@@ -55,7 +55,7 @@ export async function GET() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", marginBottom: 32 }}>
-            <img src={`${process.env.NEXT_PUBLIC_SITE_URL || "https://munsel.mn"}/logo.jpg`} alt="Munsel.mn" style={{ height: 48 }} />
+            <img src={`${process.env.NEXT_PUBLIC_SITE_URL || "https://mantraa.mn"}/logo-black.png`} alt="Mantraa.mn" width={257} height={48} />
           </div>
 
           <div style={{ fontSize: 52, fontWeight: 800, color: "#1a2f30", lineHeight: 1.15, letterSpacing: "-1.5px", marginBottom: 16 }}>
@@ -71,7 +71,7 @@ export async function GET() {
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ background: "linear-gradient(135deg, #C6973F, #A67C2A)", color: "white", padding: "12px 28px", borderRadius: 50, fontSize: 16, fontWeight: 700, display: "flex" }}>
-              munsel.mn
+              mantraa.mn
             </div>
           </div>
         </div>

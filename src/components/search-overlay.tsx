@@ -24,7 +24,7 @@ interface SearchOverlayProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const RECENT_SEARCHES_KEY = "munsel-recent-searches";
+const RECENT_SEARCHES_KEY = "mantraa-recent-searches";
 const QUICK_SUGGESTIONS = ["Бөгж", "Ээмэг", "Хүзүүний зүүлт", "Бугуйвч", "Кулон"];
 
 function readRecentSearches(): string[] {

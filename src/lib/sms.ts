@@ -68,7 +68,7 @@ export async function sendOrderSms(data: OrderSmsData): Promise<void> {
   }
 
   const body = [
-    `Munsel.mn`,
+    `Mantraa.mn`,
     `#${data.orderNumber} захиалгын төлбөр баталгаажлаа.`,
     `Нийт төлбөр: ${data.total}`,
     `Таны захиалга боловсруулалтад шилжлээ.`,

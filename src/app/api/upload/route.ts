@@ -15,7 +15,7 @@ cloudinary.config({
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_FILES = 10;
-const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || "munsel-mn";
+const CLOUDINARY_FOLDER = process.env.CLOUDINARY_FOLDER || "mantraa-mn";
 
 export async function POST(req: NextRequest) {
   try {

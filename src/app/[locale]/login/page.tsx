@@ -57,7 +57,7 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <Image
             src="/logo.jpg"
-            alt="Munsel.mn"
+            alt="Mantraa.mn"
             width={56}
             height={56}
             className="rounded-full mx-auto mb-2"

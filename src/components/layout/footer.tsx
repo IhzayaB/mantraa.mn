@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Separator } from "@/components/ui/separator";
-import { Instagram, Facebook, Mail, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import Image from "next/image";
 
@@ -17,34 +17,14 @@ export async function Footer() {
             <div className="flex flex-col items-center sm:items-start gap-3">
               <Image
                 src="/logo-white.png"
-                alt="Munsel.mn"
-                width={220}
-                height={84}
+                alt="Mantraa.mn"
+                width={236}
+                height={44}
                 className="h-10 sm:h-11 w-auto"
               />
               <p className="font-brand text-[11px] uppercase tracking-[0.34em] text-white/70">
                 Fine Jewelry
               </p>
-            </div>
-            <div className="flex gap-3">
-              <a
-                href="https://www.instagram.com/munsel.mn/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label="Instagram"
-              >
-                <Instagram className="h-4 w-4" />
-              </a>
-              <a
-                href="https://www.facebook.com/munsel.mn"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label="Facebook"
-              >
-                <Facebook className="h-4 w-4" />
-              </a>
             </div>
           </div>
 
@@ -72,9 +52,9 @@ export async function Footer() {
                 </a>
               </li>
               <li>
-                <a href="mailto:info@munsel.mn" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <a href="mailto:info@mantraa.mn" className="flex items-center gap-2 hover:text-white transition-colors duration-200 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   <Mail className="h-4 w-4 shrink-0" />
-                  <span>info@munsel.mn</span>
+                  <span>info@mantraa.mn</span>
                 </a>
               </li>
             </ul>
@@ -84,7 +64,7 @@ export async function Footer() {
         <Separator className="my-6 bg-gray-700" />
 
         <p className="text-center text-xs text-gray-500">
-          © {new Date().getFullYear()} Munsel.mn. {tc("allRightsReserved")}. 
+          © {new Date().getFullYear()} Mantraa.mn. {tc("allRightsReserved")}. 
         </p>
       </div>
     </footer>

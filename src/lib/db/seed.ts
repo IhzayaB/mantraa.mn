@@ -24,7 +24,7 @@ async function seed() {
     .insert(users)
     .values({
       name: "Admin",
-      email: "admin@munsel.mn",
+      email: "admin@mantraa.mn",
       password: hashedPassword,
       role: "admin",
     })
@@ -179,7 +179,7 @@ async function seed() {
   console.log(`✅ ${insertedVariants.length} variants created`);
 
   console.log("\n🎉 Seed completed!\n");
-  console.log("Admin login: admin@munsel.mn / admin123\n");
+  console.log("Admin login: admin@mantraa.mn / admin123\n");
 
   process.exit(0);
 }

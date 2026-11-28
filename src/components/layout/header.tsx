@@ -52,17 +52,17 @@ export function Header() {
         <Link href="/" className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">
           <Image
             src="/logo-black.png"
-            alt="Munsel.mn"
-            width={124}
-            height={48}
+            alt="Mantraa.mn"
+            width={172}
+            height={32}
             className="h-8 w-auto sm:hidden"
             priority
           />
           <Image
             src="/logo-black.png"
-            alt="Munsel.mn"
-            width={220}
-            height={84}
+            alt="Mantraa.mn"
+            width={236}
+            height={44}
             className="hidden sm:block h-11 w-auto"
             priority
           />

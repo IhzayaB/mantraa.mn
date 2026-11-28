@@ -1,4 +1,4 @@
-// QPay V2 API Integration for munsel.mn
+// QPay V2 API Integration for mantraa.mn
 // Documentation: https://developer.qpay.mn
 
 interface QPayAuthResponse {

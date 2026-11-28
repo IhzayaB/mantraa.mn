@@ -49,9 +49,9 @@ export function HomeClient({ products, categories }: HomeClientProps) {
         <div className="flex justify-center mb-3 sm:mb-5">
           <Image
             src="/logo-black.png"
-            alt="Munsel Fine Jewelry"
+            alt="Mantraa.mn"
             width={680}
-            height={260}
+            height={127}
             priority
             className="w-full max-w-[280px] sm:max-w-[460px] lg:max-w-[560px] h-auto"
           />

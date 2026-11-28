@@ -141,7 +141,7 @@ export function ProductDetailClient({
   // Save to recently viewed
   useEffect(() => {
     try {
-      const key = "munsel-recently-viewed";
+      const key = "mantraa-recently-viewed";
       const stored = JSON.parse(localStorage.getItem(key) || "[]");
       const item = {
         id: product.id,
@@ -556,7 +556,7 @@ function RecentlyViewed({ currentProductId }: { currentProductId: string }) {
   }>>(() => {
     if (typeof window === "undefined") return [];
     try {
-      const stored = JSON.parse(localStorage.getItem("munsel-recently-viewed") || "[]");
+      const stored = JSON.parse(localStorage.getItem("mantraa-recently-viewed") || "[]");
       return stored.filter((s: { id: string }) => s.id !== currentProductId).slice(0, 6);
     } catch {
       return [];

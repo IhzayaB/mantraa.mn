@@ -91,7 +91,7 @@ export default function CheckoutClient({
   const [form, setForm] = useState(() => {
     if (typeof window === "undefined") return defaultForm;
     try {
-      const saved = sessionStorage.getItem("munsel-checkout-form");
+      const saved = sessionStorage.getItem("mantraa-checkout-form");
       if (saved) {
         return { ...defaultForm, ...(JSON.parse(saved) as Partial<typeof defaultForm>) };
       }
@@ -118,7 +118,7 @@ export default function CheckoutClient({
 
   useEffect(() => {
     try {
-      sessionStorage.setItem("munsel-checkout-form", JSON.stringify(form));
+      sessionStorage.setItem("mantraa-checkout-form", JSON.stringify(form));
     } catch {}
   }, [form]);
 
@@ -186,7 +186,7 @@ export default function CheckoutClient({
         if (pollRef.current) clearInterval(pollRef.current);
         setStep("success");
         clearCart();
-        try { sessionStorage.removeItem("munsel-checkout-form"); } catch {}
+        try { sessionStorage.removeItem("mantraa-checkout-form"); } catch {}
         toast.success(t("paymentSuccess"));
       } else if (manual) {
         toast.info(t("paymentPending"));
