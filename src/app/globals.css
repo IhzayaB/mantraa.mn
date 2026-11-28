@@ -73,7 +73,7 @@
   --card-foreground: #1A1814;
   --popover: #ffffff;
   --popover-foreground: #1A1814;
-  --primary: #C6973F;
+  --primary: #1A1814;
   --primary-foreground: #ffffff;
   --secondary: #F5EFE6;
   --secondary-foreground: #1A1814;
@@ -93,7 +93,7 @@
   --radius: 0.625rem;
   --sidebar: #FAFAF8;
   --sidebar-foreground: #1A1814;
-  --sidebar-primary: #C6973F;
+  --sidebar-primary: #1A1814;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #F5EFE6;
   --sidebar-accent-foreground: #1A1814;
@@ -244,6 +244,16 @@ a, button, [role="button"], input, select, textarea {
 
 .snap-x-soft > * {
   scroll-snap-align: start;
+}
+
+/* Hint that the row scrolls on narrow screens */
+.fade-x-end {
+  mask-image: linear-gradient(to right, black 85%, transparent);
+}
+@media (min-width: 640px) {
+  .fade-x-end {
+    mask-image: none;
+  }
 }
 
 /* Premium shimmer skeleton — higher-end than a flat pulse */

@@ -3,8 +3,7 @@
 import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { ProductCard } from "@/components/products/product-card";
-import { ShoppingBag } from "lucide-react";
-import Image from "next/image";
+import { ShoppingBag, Gem, Truck, MessageCircle } from "lucide-react";
 
 interface Category {
   id: string;
@@ -35,6 +34,7 @@ interface HomeClientProps {
 
 export function HomeClient({ products, categories }: HomeClientProps) {
   const tc = useTranslations("common");
+  const th = useTranslations("home");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
   const filteredProducts = useMemo(() => {
@@ -44,23 +44,29 @@ export function HomeClient({ products, categories }: HomeClientProps) {
 
   return (
     <div className="container mx-auto px-3 sm:px-4 premium-shell">
-      {/* Hero */}
-      <section className="text-center pt-8 sm:pt-14 pb-8 sm:pb-12 mobile-section">
-        <div className="flex justify-center mb-3 sm:mb-5">
-          <Image
-            src="/logo-black.png"
-            alt="Mantraa.mn"
-            width={680}
-            height={127}
-            priority
-            className="w-full max-w-[280px] sm:max-w-[460px] lg:max-w-[560px] h-auto"
-          />
-        </div>
+      <section className="relative text-center pt-10 sm:pt-16 pb-8 sm:pb-12">
+        <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.32em] text-[var(--gold-dark)] mb-3 sm:mb-4">
+          {th("title")}
+        </p>
+        <h1 className="font-heading text-3xl sm:text-5xl lg:text-6xl font-medium text-foreground max-w-3xl mx-auto">
+          {th("hero.title")}
+        </h1>
+        <p className="mt-4 sm:mt-5 text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
+          {th("hero.subtitle")}
+        </p>
+        <a
+          href="#products"
+          className="inline-flex items-center justify-center mt-6 sm:mt-8 h-11 px-7 rounded-full bg-[var(--charcoal)] text-white text-xs uppercase tracking-[0.2em] hover:bg-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          {th("hero.cta")}
+        </a>
       </section>
+
+      <div id="products" className="scroll-mt-20" />
 
       {/* Category tabs */}
       {categories.length > 0 && (
-        <div className="flex snap-x-soft border-y border-[var(--border)]/80 mb-7 sm:mb-12 overflow-x-auto scrollbar-hide -mx-3 px-3 sm:-mx-4 sm:px-4 bg-white/55 backdrop-blur-[2px]">
+        <div className="flex snap-x-soft fade-x-end border-y border-[var(--border)]/80 mb-7 sm:mb-12 overflow-x-auto scrollbar-hide -mx-3 px-3 sm:-mx-4 sm:px-4 bg-white/55 backdrop-blur-[2px]">
           <button
             onClick={() => setSelectedCategory("all")}
             className={`px-3.5 sm:px-6 py-3.5 sm:py-4 text-[11px] sm:text-xs whitespace-nowrap relative shrink-0 transition-colors duration-200 tracking-[0.12em] sm:tracking-[0.22em] uppercase ${
@@ -102,6 +108,27 @@ export function HomeClient({ products, categories }: HomeClientProps) {
           ))}
         </div>
       )}
+
+      <section className="relative border-t border-[var(--border)]/80 py-10 sm:py-14">
+        <h2 className="font-heading text-2xl sm:text-3xl text-center mb-8 sm:mb-10">
+          {th("whyUs.title")}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
+          {[
+            { icon: Gem, title: th("whyUs.quality"), desc: th("whyUs.qualityDesc") },
+            { icon: Truck, title: th("whyUs.delivery"), desc: th("whyUs.deliveryDesc") },
+            { icon: MessageCircle, title: th("whyUs.support"), desc: th("whyUs.supportDesc") },
+          ].map(({ icon: Icon, title, desc }) => (
+            <div key={title} className="flex flex-col items-center text-center gap-2">
+              <div className="h-11 w-11 rounded-full border border-[var(--gold)]/40 flex items-center justify-center text-[var(--gold-dark)]">
+                <Icon className="h-5 w-5" />
+              </div>
+              <h3 className="text-sm font-semibold uppercase tracking-[0.14em]">{title}</h3>
+              <p className="text-sm text-muted-foreground max-w-xs">{desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
