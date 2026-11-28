@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Separator } from "@/components/ui/separator";
-import { Mail, Phone } from "lucide-react";
+import { Instagram, Facebook, Mail, Phone } from "lucide-react";
 import { Link } from "@/i18n/routing";
 import Image from "next/image";
 
@@ -25,6 +25,26 @@ export async function Footer() {
               <p className="font-brand text-[11px] uppercase tracking-[0.34em] text-white/70">
                 Fine Jewelry
               </p>
+            </div>
+            <div className="flex gap-3">
+              <a
+                href="https://www.instagram.com/munsel.mn/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Instagram"
+              >
+                <Instagram className="h-4 w-4" />
+              </a>
+              <a
+                href="https://www.facebook.com/munsel.mn"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-[var(--gold)] hover:text-white transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label="Facebook"
+              >
+                <Facebook className="h-4 w-4" />
+              </a>
             </div>
           </div>
 
