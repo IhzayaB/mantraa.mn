@@ -30,7 +30,7 @@ const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     title: "Сошиал хаягууд",
     keys: [
-      { key: "FACEBOOK_URL", label: "Facebook хаяг", placeholder: "https://facebook.com/mantraa.mn" },
+      { key: "FACEBOOK_URL", label: "Facebook хаяг", placeholder: "https://www.facebook.com/mantramongolia" },
       { key: "INSTAGRAM_URL", label: "Instagram хаяг", placeholder: "https://instagram.com/mantraa.mn/" },
     ],
   },

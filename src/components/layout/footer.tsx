@@ -37,7 +37,7 @@ export async function Footer() {
                 <Instagram className="h-4 w-4" />
               </a>
               <a
-                href="https://www.facebook.com/munsel.mn"
+                href="https://www.facebook.com/mantramongolia"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-[var(--ivory)] hover:text-[var(--charcoal)] transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"

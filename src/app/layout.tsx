@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Montserrat, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -88,6 +89,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col safe-bottom">
         {children}
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
