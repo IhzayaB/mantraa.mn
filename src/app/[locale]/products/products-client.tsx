@@ -88,7 +88,7 @@ export function ProductsClient({
         <p className="text-sm sm:text-base text-muted-foreground">{filteredProducts.length} бүтээгдэхүүн</p>
       </div>
 
-      <div className="sticky top-16 sm:top-[4.25rem] z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-3 sm:py-0 mb-5 sm:mb-8 bg-[linear-gradient(180deg,rgba(250,250,248,0.96),rgba(250,250,248,0.84))] sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-b border-border/50 sm:border-0">
+      <div className="sticky top-16 sm:top-[4.25rem] z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-3 sm:py-0 mb-5 sm:mb-8 bg-[linear-gradient(180deg,rgba(250,247,242,0.96),rgba(250,247,242,0.84))] sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-b border-border/50 sm:border-0">
         <div className="flex flex-col gap-3 sm:gap-4">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

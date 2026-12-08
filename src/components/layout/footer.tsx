@@ -9,7 +9,7 @@ export async function Footer() {
   const tf = await getTranslations("footer");
 
   return (
-    <footer className="bg-[var(--charcoal)] text-gray-300">
+    <footer className="bg-[var(--charcoal)] text-[var(--stone)]">
       <div className="container mx-auto px-3 sm:px-4 py-8 sm:py-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-7 sm:gap-8">
           {/* Brand + socials */}
@@ -31,7 +31,7 @@ export async function Footer() {
                 href="https://www.instagram.com/munsel.mn/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-white hover:text-black transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-[var(--ivory)] hover:text-[var(--charcoal)] transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Instagram"
               >
                 <Instagram className="h-4 w-4" />
@@ -40,7 +40,7 @@ export async function Footer() {
                 href="https://www.facebook.com/munsel.mn"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-gray-700 flex items-center justify-center hover:bg-white hover:text-black transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
+                className="h-10 w-10 sm:h-9 sm:w-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-[var(--ivory)] hover:text-[var(--charcoal)] transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Facebook"
               >
                 <Facebook className="h-4 w-4" />
@@ -81,9 +81,9 @@ export async function Footer() {
           </div>
         </div>
 
-        <Separator className="my-6 bg-gray-700" />
+        <Separator className="my-6 bg-white/10" />
 
-        <p className="text-center text-xs text-gray-500">
+        <p className="text-center text-xs text-white/50">
           © {new Date().getFullYear()} Mantraa.mn. {tc("allRightsReserved")}. 
         </p>
       </div>

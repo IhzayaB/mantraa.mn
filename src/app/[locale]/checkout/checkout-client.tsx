@@ -282,7 +282,7 @@ export default function CheckoutClient({
       />
 
       {/* Step progress indicator */}
-      <div className="sticky top-16 sm:top-[4.25rem] z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-3 mb-5 sm:mb-6 bg-[linear-gradient(180deg,rgba(250,250,248,0.98),rgba(250,250,248,0.86))] sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-b border-border/50 sm:border-0">
+      <div className="sticky top-16 sm:top-[4.25rem] z-20 -mx-3 px-3 sm:mx-0 sm:px-0 py-3 mb-5 sm:mb-6 bg-[linear-gradient(180deg,rgba(250,247,242,0.98),rgba(250,247,242,0.86))] sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-b border-border/50 sm:border-0">
       <div className="flex items-center justify-center gap-2">
         {[{ key: "step1", step: "info" }, { key: "step2", step: "payment" }, { key: "step3", step: "success" }].map((s, i) => {
           const steps = ["info", "payment", "success"];
@@ -643,7 +643,7 @@ export default function CheckoutClient({
               </Card>
               )}
 
-              <div className="sticky bottom-0 z-30 -mx-3 px-3 py-3 sm:mx-0 sm:px-0 sm:py-0 bg-[linear-gradient(180deg,rgba(250,250,248,0),rgba(250,250,248,0.96)_30%)] sm:bg-transparent safe-bottom">
+              <div className="sticky bottom-0 z-30 -mx-3 px-3 py-3 sm:mx-0 sm:px-0 sm:py-0 bg-[linear-gradient(180deg,rgba(250,247,242,0),rgba(250,247,242,0.96)_30%)] sm:bg-transparent safe-bottom">
                 <Button
                   type="submit"
                   size="lg"
@@ -745,7 +745,7 @@ export default function CheckoutClient({
                   Төлбөр амжилттай болсоны дараа энэ хуудас автоматаар шинэчлэгдэнэ.
                 </p>
 
-                <div className="sticky bottom-0 -mx-6 px-6 pt-2 pb-3 bg-[linear-gradient(180deg,rgba(250,250,248,0),rgba(250,250,248,0.96)_30%)] safe-bottom">
+                <div className="sticky bottom-0 -mx-6 px-6 pt-2 pb-3 bg-[linear-gradient(180deg,rgba(250,247,242,0),rgba(250,247,242,0.96)_30%)] safe-bottom">
                   <Button
                     onClick={checkPaymentManual}
                     disabled={loading}
